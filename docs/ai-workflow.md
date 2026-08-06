@@ -1,0 +1,35 @@
+# AI development workflow
+
+The assessment asks candidates to document how AI assistants were used. The honest summary: **AI was an engineering multiplier for scaffolding and boilerplate; human judgment owned the architecture, the boundaries, and every security-relevant decision.**
+
+## The loop I used
+
+```
+Task ─▶ Architectural decision (human) ─▶ Prompt the assistant ─▶ AI draft
+     ─▶ Human review (boundaries, validation, authz, data access) ─▶ Tests ─▶ Refactor ─▶ Commit
+```
+
+## What the AI drafted vs. what I owned
+
+| AI-drafted (reviewed) | Human-owned (decided, then verified) |
+|---|---|
+| NestJS module/controller/service boilerplate | The data-not-code thesis — the whole reason the system is shaped this way |
+| Tailwind/JSX for sections and pages | The Zod contract and its domain rules (exactly 8 products, locale/direction, price bounds) |
+| DTO wiring, Prisma query shapes | Authorization model (derive user from token; 404 on foreign store) |
+| README/docs first drafts | The provider abstraction boundary and the repair-then-fail policy |
+
+## Representative prompts
+
+**Module scaffolding**
+> "Implement a NestJS Stores module using dependency injection. Keep the controller thin; business logic in the service; database access behind a repository abstraction. No new external dependencies."
+
+*Review:* I checked the dependency boundaries, added the ownership check in the service (not the controller), and made the repository wrap the save + version-snapshot in one transaction.
+
+**The contract**
+> "Write a Zod schema for a store definition: theme (hex palette + font enums), exactly 8 products with positive integer minor-unit prices, a section discriminated union (hero/categories/products/richText/contact/testimonials), and three pages (home/about/contact) where home must contain a hero and a products section."
+
+*Review:* I added the cross-field `superRefine` rules (locale ⇒ direction, exactly one of each page type) that a naive schema misses — these are the rules that actually make the output trustworthy.
+
+## Why this matters
+
+AI makes it trivial to generate a store builder that *looks* done. It does not, by itself, decide that the LLM should emit data instead of code, that authorization must come from the token, or that the output must be schema-validated before persistence. Those are the decisions that separate a demo from a system — and they were made and verified by a human, with tests to prove them ([`packages/core/src/schema.test.ts`](../packages/core/src/schema.test.ts)).
