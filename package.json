@@ -1,0 +1,27 @@
+{
+  "name": "dukkanify",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dukkanify AI Store Builder — turn a natural-language prompt into a validated, editable Arabic-first storefront.",
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:web": "pnpm --filter @dukkanify/web dev",
+    "dev:api": "pnpm --filter @dukkanify/api start:dev",
+    "build": "pnpm --filter @dukkanify/core build && pnpm --filter \"./apps/*\" build",
+    "lint": "pnpm --recursive lint",
+    "test": "pnpm --recursive test",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "pnpm --filter @dukkanify/api prisma:seed"
+  },
+  "devDependencies": {
+    "prisma": "^5.20.0",
+    "typescript": "^5.6.2"
+  }
+}
