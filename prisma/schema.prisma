@@ -1,0 +1,123 @@
+// Dukkanify — data model.
+//
+// Design notes (see docs/decisions.md):
+//  - Core commerce entities are RELATIONAL (User, Store, Page, Section, Product).
+//    The assessment asks for structured models, and these entities have real
+//    relationships and query patterns — not a document blob.
+//  - `Section.content` is JSONB: section *configuration* is genuinely
+//    polymorphic (a hero != a product grid), so a typed JSON column is the
+//    honest hybrid. The *shape* of that JSON is still validated by the shared
+//    Zod contract (@dukkanify/core) before it is ever written.
+//  - `StoreVersion` is an append-only snapshot log powering undo/redo +
+//    history. Snapshots are immutable; "restore" writes a NEW version.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  googleId  String   @unique
+  email     String   @unique
+  name      String
+  avatarUrl String?
+  stores    Store[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Store {
+  id          String   @id @default(cuid())
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId     String
+  name        String
+  slug        String   @unique
+  description String
+  // Design tokens (palette, typography, direction, locale). Validated by
+  // ThemeSchema in @dukkanify/core before persistence.
+  theme       Json
+  locale      String   @default("en-AE")
+  direction   String   @default("ltr") // "ltr" | "rtl"
+  currency    String   @default("AED")
+  status      String   @default("draft") // "draft" | "published"
+
+  pages    Page[]
+  products Product[]
+  versions StoreVersion[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@map("stores")
+}
+
+model Page {
+  id      String  @id @default(cuid())
+  store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  storeId String
+  type    String // "home" | "about" | "contact"
+  title   String
+  slug    String
+  order   Int     @default(0)
+
+  sections Section[]
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+  @@map("pages")
+}
+
+model Section {
+  id      String @id @default(cuid())
+  page    Page   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  pageId  String
+  type    String // "hero" | "categories" | "products" | "richText" | "contact" | "testimonials"
+  order   Int    @default(0)
+  // Section-type-specific config. Shape enforced by SectionSchema discriminated
+  // union in @dukkanify/core.
+  content Json
+
+  @@index([pageId])
+  @@map("sections")
+}
+
+model Product {
+  id          String  @id @default(cuid())
+  store       Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  storeId     String
+  name        String
+  description String
+  // Minor units (fils) to avoid floating-point money bugs. 79 AED => 7900.
+  priceMinor  Int
+  currency    String  @default("AED")
+  category    String
+  imageSeed   String // deterministic placeholder seed; no external asset needed
+  order       Int     @default(0)
+
+  @@index([storeId])
+  @@index([storeId, category])
+  @@map("products")
+}
+
+model StoreVersion {
+  id        String   @id @default(cuid())
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  storeId   String
+  version   Int
+  label     String // e.g. "Initial generation", "Updated hero"
+  // Full validated StoreDefinition snapshot at this point in time.
+  snapshot  Json
+  createdAt DateTime @default(now())
+
+  @@unique([storeId, version])
+  @@index([storeId])
+  @@map("store_versions")
+}
