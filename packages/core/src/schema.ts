@@ -1,0 +1,232 @@
+import { z } from "zod";
+import { CURRENCIES, LOCALES, DIRECTIONS } from "./cultural";
+
+/**
+ * THE CONTRACT.
+ * -------------
+ * This is the boundary between the untrusted LLM and our trusted system.
+ * The model may only ever produce a `StoreDefinition`. It never emits code,
+ * HTML or component markup — only data that satisfies these rules. Both the
+ * NestJS backend and the Next.js renderer import this exact schema, so there is
+ * one source of truth and no drift.
+ *
+ * Every constraint here is a constraint the AI physically cannot violate
+ * without failing validation (and triggering a single repair attempt).
+ */
+
+const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const hexColor = z.string().regex(HEX, "must be a hex color, e.g. #C8A24B");
+
+const slug = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "must be a url-safe slug");
+
+/** Design tokens. Deliberately small and enumerable so the renderer is total. */
+export const ThemeSchema = z.object({
+  palette: z.object({
+    primary: hexColor,
+    secondary: hexColor,
+    background: hexColor,
+    foreground: hexColor,
+    accent: hexColor,
+  }),
+  typography: z.object({
+    headingFont: z.enum(["Cairo", "Tajawal", "Playfair Display", "Inter", "Poppins"]),
+    bodyFont: z.enum(["Cairo", "Tajawal", "Inter", "Poppins", "Lato"]),
+  }),
+  radius: z.enum(["none", "sm", "md", "lg", "full"]).default("md"),
+});
+export type Theme = z.infer<typeof ThemeSchema>;
+
+export const ProductSchema = z.object({
+  name: z.string().min(1).max(80),
+  description: z.string().min(1).max(400),
+  // minor units (fils). Positive integer, capped to a sane range.
+  priceMinor: z.number().int().positive().max(100_000_00),
+  category: z.string().min(1).max(40),
+  imageSeed: z.string().min(1).max(60),
+});
+export type ProductDef = z.infer<typeof ProductSchema>;
+
+/* ── Section discriminated union ─────────────────────────────────────────── */
+
+const HeroSection = z.object({
+  type: z.literal("hero"),
+  headline: z.string().min(1).max(120),
+  subheadline: z.string().min(1).max(240),
+  ctaLabel: z.string().min(1).max(40),
+});
+
+const CategoriesSection = z.object({
+  type: z.literal("categories"),
+  title: z.string().min(1).max(80),
+  categories: z.array(z.string().min(1).max(40)).min(2).max(8),
+});
+
+const ProductsSection = z.object({
+  type: z.literal("products"),
+  title: z.string().min(1).max(80),
+});
+
+const RichTextSection = z.object({
+  type: z.literal("richText"),
+  title: z.string().min(1).max(80),
+  body: z.string().min(1).max(2000),
+});
+
+const ContactSection = z.object({
+  type: z.literal("contact"),
+  title: z.string().min(1).max(80),
+  email: z.string().email(),
+  phone: z.string().min(3).max(30),
+  address: z.string().min(1).max(200),
+});
+
+const TestimonialsSection = z.object({
+  type: z.literal("testimonials"),
+  title: z.string().min(1).max(80),
+  items: z
+    .array(
+      z.object({
+        author: z.string().min(1).max(60),
+        quote: z.string().min(1).max(300),
+      }),
+    )
+    .min(1)
+    .max(6),
+});
+
+export const SectionSchema = z.discriminatedUnion("type", [
+  HeroSection,
+  CategoriesSection,
+  ProductsSection,
+  RichTextSection,
+  ContactSection,
+  TestimonialsSection,
+]);
+export type SectionDef = z.infer<typeof SectionSchema>;
+export type SectionType = SectionDef["type"];
+
+export const PageSchema = z.object({
+  type: z.enum(["home", "about", "contact"]),
+  title: z.string().min(1).max(80),
+  slug: slug,
+  sections: z.array(SectionSchema).min(1).max(8),
+});
+export type PageDef = z.infer<typeof PageSchema>;
+
+/* ── Store definition (the whole generated artifact) ─────────────────────── */
+
+export const StoreDefinitionSchema = z
+  .object({
+    name: z.string().min(1).max(60),
+    slug: slug,
+    description: z.string().min(1).max(280),
+    locale: z.enum(LOCALES),
+    direction: z.enum(DIRECTIONS),
+    currency: z.enum(CURRENCIES),
+    theme: ThemeSchema,
+    // Exactly 8 mock products, per the assessment spec.
+    products: z.array(ProductSchema).length(8),
+    // home + about + contact.
+    pages: z.array(PageSchema).min(3).max(3),
+  })
+  .superRefine((store, ctx) => {
+    // Business rule: RTL locales must declare rtl direction and vice-versa.
+    const expected = store.locale === "ar-AE" ? "rtl" : "ltr";
+    if (store.direction !== expected) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["direction"],
+        message: `direction must be "${expected}" for locale "${store.locale}"`,
+      });
+    }
+    // Business rule: exactly one page of each required type.
+    const types = store.pages.map((p) => p.type).sort();
+    if (types.join(",") !== "about,contact,home") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["pages"],
+        message: "pages must contain exactly one home, one about and one contact page",
+      });
+    }
+    // Business rule: the home page must contain a hero + a products section.
+    const home = store.pages.find((p) => p.type === "home");
+    if (home) {
+      const kinds = new Set(home.sections.map((s) => s.type));
+      if (!kinds.has("hero")) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["pages"],
+          message: "home page must include a hero section",
+        });
+      }
+      if (!kinds.has("products")) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["pages"],
+          message: "home page must include a products section",
+        });
+      }
+    }
+  });
+
+export type StoreDefinition = z.infer<typeof StoreDefinitionSchema>;
+
+/** Input a merchant provides to the generator. */
+export const GenerationInputSchema = z.object({
+  prompt: z.string().min(8).max(1000),
+  locale: z.enum(LOCALES).default("en-AE"),
+  currency: z.enum(CURRENCIES).default("AED"),
+});
+export type GenerationInput = z.infer<typeof GenerationInputSchema>;
+
+/** Streamed generation progress events (bonus: streaming). */
+export const GENERATION_STAGES = [
+  "generation_started",
+  "theme_generated",
+  "hero_generated",
+  "categories_generated",
+  "products_generated",
+  "pages_generated",
+  "validating",
+  "generation_completed",
+  "generation_failed",
+] as const;
+export type GenerationStage = (typeof GENERATION_STAGES)[number];
+
+export interface GenerationEvent {
+  stage: GenerationStage;
+  message: string;
+  /** Present only on generation_completed. */
+  store?: StoreDefinition;
+  /** Present only on generation_failed. */
+  error?: string;
+}
+
+/* ── Helpers ─────────────────────────────────────────────────────────────── */
+
+export function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60) || "store";
+}
+
+/**
+ * Validate an untrusted object against the contract.
+ * Returns a discriminated result so callers handle failure explicitly.
+ */
+export function parseStoreDefinition(
+  data: unknown,
+):
+  | { ok: true; store: StoreDefinition }
+  | { ok: false; issues: z.ZodIssue[] } {
+  const result = StoreDefinitionSchema.safeParse(data);
+  if (result.success) return { ok: true, store: result.data };
+  return { ok: false, issues: result.error.issues };
+}
