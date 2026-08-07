@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# Fast, staged-files-only checks. Anything slower than a couple of seconds
+# belongs in pre-push or CI — a hook people routinely bypass with --no-verify
+# protects nothing.
+pnpm exec lint-staged

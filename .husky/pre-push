@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+# The whole-repo gate. Typecheck and tests run here rather than on every commit
+# so local iteration stays fast, but nothing reaches the remote — and therefore
+# CI, or a reviewer — that does not compile or pass its tests.
+#
+# @dukkanify/core is built first: both apps resolve it through `main: dist/`,
+# so a stale build makes the typecheck fail for reasons unrelated to the change.
+set -e
+
+pnpm --filter @dukkanify/core build
+pnpm typecheck
+pnpm test

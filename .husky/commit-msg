@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# Conventional Commits are enforced here rather than reviewed by eye: the
+# assessment scores git discipline, and "update"/"final2" messages are exactly
+# what this rejects.
+pnpm exec commitlint --edit "$1"
