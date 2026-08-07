@@ -1,9 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import {
-  slugify,
-  type StoreDefinition,
-  CULTURAL_CATEGORIES,
-} from "@dukkanify/core";
+import { slugify, type StoreDefinition, CULTURAL_CATEGORIES } from "@dukkanify/core";
 import type { AiCompletionRequest, AiProvider } from "./ai-provider.interface";
 
 /**
@@ -94,7 +90,10 @@ export class MockProvider implements AiProvider {
               title: isArabic ? "التصنيفات" : "Shop by Category",
               categories,
             },
-            { type: "products", title: isArabic ? "المجموعة المميزة" : "Featured Collection" },
+            {
+              type: "products",
+              title: isArabic ? "المجموعة المميزة" : "Featured Collection",
+            },
           ],
         },
         {
@@ -121,7 +120,9 @@ export class MockProvider implements AiProvider {
               title: isArabic ? "تواصل معنا" : "Get in Touch",
               email: `hello@${slugify(brand)}.ae`,
               phone: "+971 4 000 0000",
-              address: isArabic ? "دبي، الإمارات العربية المتحدة" : "Dubai, United Arab Emirates",
+              address: isArabic
+                ? "دبي، الإمارات العربية المتحدة"
+                : "Dubai, United Arab Emirates",
             },
           ],
         },

@@ -9,6 +9,9 @@ import {
 } from "@dukkanify/core";
 import { AI_PROVIDER, type AiProvider } from "./providers/ai-provider.interface";
 import { PromptService } from "./prompt/prompt.service";
+import { AiInvalidOutputError } from "./ai.errors";
+import { isAppError } from "../common/errors/app-error";
+import { MetricsService } from "../common/observability/metrics.service";
 
 /**
  * The generation pipeline — the heart of the system.
@@ -28,10 +31,27 @@ export class AiGenerationService {
   constructor(
     @Inject(AI_PROVIDER) private readonly provider: AiProvider,
     private readonly prompts: PromptService,
+    private readonly metrics: MetricsService,
   ) {}
 
-  /** One-shot generation used by POST /ai/generate. */
+  /** One-shot generation used by POST /generate. */
   async generate(input: GenerationInput): Promise<StoreDefinition> {
+    const startedAt = Date.now();
+    this.metrics.increment("generation_started");
+
+    try {
+      const store = await this.run(input);
+      this.metrics.increment("generation_completed");
+      this.metrics.observe("ai generation", Date.now() - startedAt);
+      return store;
+    } catch (error) {
+      this.metrics.increment("generation_failed");
+      this.metrics.observe("ai generation (failed)", Date.now() - startedAt);
+      throw error;
+    }
+  }
+
+  private async run(input: GenerationInput): Promise<StoreDefinition> {
     const ctx = defaultCulturalContext({
       locale: input.locale,
       currency: input.currency,
@@ -48,6 +68,8 @@ export class AiGenerationService {
     if (parsed.ok) return this.normalise(parsed.store, input);
 
     // Attempt 2 — a single repair pass with the concrete validation errors.
+    // One, not a loop: a model that cannot satisfy the schema twice is unlikely
+    // to on the fifth try, and an unbounded repair loop is an unbounded bill.
     this.logger.warn(`Generation failed validation, repairing: ${parsed.issues}`);
     raw = await this.provider.complete({
       system,
@@ -57,18 +79,18 @@ export class AiGenerationService {
     parsed = this.parse(raw);
     if (parsed.ok) return this.normalise(parsed.store, input);
 
-    throw new Error(`AI output failed validation after repair: ${parsed.issues}`);
+    // Nothing is persisted on this path — the caller never receives a partial
+    // or half-valid store.
+    throw new AiInvalidOutputError(parsed.issues, 2);
   }
 
   /**
-   * Streaming variant used by POST /ai/generate/stream (SSE). Emits coarse
+   * Streaming variant used by POST /generate/stream (SSE). Emits coarse
    * progress events so the UI can render "✓ Creating visual identity" steps.
    * We stream milestones, not raw tokens — the client renders the storefront
    * from the final validated object, so partial JSON is never shown.
    */
-  async *generateStream(
-    input: GenerationInput,
-  ): AsyncGenerator<GenerationEvent> {
+  async *generateStream(input: GenerationInput): AsyncGenerator<GenerationEvent> {
     yield { stage: "generation_started", message: "Understanding your request" };
     try {
       const store = await this.generate(input);
@@ -82,21 +104,31 @@ export class AiGenerationService {
         message: "Your store is ready",
         store,
       };
-    } catch (err) {
+    } catch (error) {
+      // The stream must always terminate with a failure event, or the client's
+      // loading state never clears — the single most common way a streaming UI
+      // "hangs". Only the safe public message crosses the wire.
       yield {
         stage: "generation_failed",
         message: "Generation failed",
-        error: err instanceof Error ? err.message : "unknown error",
+        code: isAppError(error) ? error.kind : "internal_error",
+        error: isAppError(error)
+          ? error.publicMessage
+          : "Something went wrong while generating your store. Please try again.",
       };
+      if (!isAppError(error)) {
+        this.logger.error(
+          "Unexpected generation failure",
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     }
   }
 
   /** Extract a JSON object from the model text (tolerates stray fences/prose). */
   private parse(
     raw: string,
-  ):
-    | { ok: true; store: StoreDefinition }
-    | { ok: false; issues: string } {
+  ): { ok: true; store: StoreDefinition } | { ok: false; issues: string } {
     const json = this.extractJson(raw);
     if (json === null) return { ok: false, issues: "no JSON object found in output" };
     const result = parseStoreDefinition(json);
@@ -120,7 +152,10 @@ export class AiGenerationService {
     }
   }
 
-  /** Final safety net: enforce the requested locale/currency and a slug. */
+  /**
+   * Final safety net: the merchant chose the locale and currency, so the model
+   * does not get a vote on them, and the slug is re-derived rather than trusted.
+   */
   private normalise(store: StoreDefinition, input: GenerationInput): StoreDefinition {
     return {
       ...store,

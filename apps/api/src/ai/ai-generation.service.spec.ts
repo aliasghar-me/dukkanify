@@ -1,0 +1,332 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import type { GenerationInput, StoreDefinition } from "@dukkanify/core";
+import { AiGenerationService } from "./ai-generation.service";
+import { PromptService } from "./prompt/prompt.service";
+import { MetricsService } from "../common/observability/metrics.service";
+import type { AiProvider } from "./providers/ai-provider.interface";
+import { AiInvalidOutputError, AiTimeoutError } from "./ai.errors";
+import { isAppError } from "../common/errors/app-error";
+
+/** A store that satisfies every rule in the contract. */
+function validStore(): StoreDefinition {
+  return {
+    name: "Noor",
+    slug: "noor",
+    description: "Arabian perfumery inspired by the Emirates.",
+    locale: "en-AE",
+    direction: "ltr",
+    currency: "AED",
+    theme: {
+      palette: {
+        primary: "#C8A24B",
+        secondary: "#1B1B1B",
+        background: "#FFFFFF",
+        foreground: "#111111",
+        accent: "#8A6D3B",
+      },
+      typography: { headingFont: "Playfair Display", bodyFont: "Inter" },
+      radius: "md",
+    },
+    products: Array.from({ length: 8 }, (_, i) => ({
+      name: `Product ${i + 1}`,
+      description: "A refined fragrance.",
+      priceMinor: 7900,
+      category: "Perfume",
+      imageSeed: `seed-${i}`,
+    })),
+    pages: [
+      {
+        type: "home",
+        title: "Home",
+        slug: "home",
+        sections: [
+          {
+            type: "hero",
+            headline: "Discover Arabian Perfumery",
+            subheadline: "Timeless fragrances.",
+            ctaLabel: "Explore",
+          },
+          { type: "products", title: "Featured" },
+        ],
+      },
+      {
+        type: "about",
+        title: "About",
+        slug: "about",
+        sections: [{ type: "richText", title: "About", body: "Our story." }],
+      },
+      {
+        type: "contact",
+        title: "Contact",
+        slug: "contact",
+        sections: [
+          {
+            type: "contact",
+            title: "Contact",
+            email: "hi@noor.ae",
+            phone: "+9715000000",
+            address: "Dubai",
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** A provider that replays a scripted list of responses (or throws). */
+function scriptedProvider(...responses: Array<string | Error>): AiProvider & {
+  calls: string[];
+} {
+  const calls: string[] = [];
+  let index = 0;
+  return {
+    name: "scripted",
+    calls,
+    async complete(req) {
+      calls.push(req.user);
+      const next = responses[index++];
+      if (next === undefined) throw new Error("provider called more times than scripted");
+      if (next instanceof Error) throw next;
+      return next;
+    },
+  };
+}
+
+function makeService(provider: AiProvider): {
+  service: AiGenerationService;
+  metrics: MetricsService;
+} {
+  const metrics = new MetricsService();
+  return {
+    service: new AiGenerationService(provider, new PromptService(), metrics),
+    metrics,
+  };
+}
+
+const INPUT: GenerationInput = {
+  prompt: "Create a luxury perfume store for UAE customers.",
+  locale: "en-AE",
+  currency: "AED",
+};
+
+describe("AiGenerationService", () => {
+  describe("happy path", () => {
+    it("returns a validated store when the first response is well-formed", async () => {
+      const provider = scriptedProvider(JSON.stringify(validStore()));
+      const { service, metrics } = makeService(provider);
+
+      const store = await service.generate(INPUT);
+
+      expect(store.products).toHaveLength(8);
+      expect(provider.calls).toHaveLength(1);
+      expect(metrics.snapshot().counters.generation_completed).toBe(1);
+    });
+
+    it.each([
+      ["a fenced code block", (json: string) => "```json\n" + json + "\n```"],
+      ["prose before and after", (json: string) => `Sure! Here you go:\n${json}\nEnjoy.`],
+      ["a fence with no language tag", (json: string) => "```\n" + json + "\n```"],
+    ])("extracts JSON wrapped in %s", async (_label, wrap) => {
+      const provider = scriptedProvider(wrap(JSON.stringify(validStore())));
+      const { service } = makeService(provider);
+
+      await expect(service.generate(INPUT)).resolves.toMatchObject({ name: "Noor" });
+    });
+  });
+
+  describe("repair pass", () => {
+    it("re-prompts once with the concrete validation errors and accepts the fix", async () => {
+      const broken = validStore();
+      broken.products = broken.products.slice(0, 7);
+      const provider = scriptedProvider(
+        JSON.stringify(broken),
+        JSON.stringify(validStore()),
+      );
+      const { service } = makeService(provider);
+
+      const store = await service.generate(INPUT);
+
+      expect(store.products).toHaveLength(8);
+      expect(provider.calls).toHaveLength(2);
+      // The repair prompt must name what was wrong, or the model is guessing.
+      expect(provider.calls[1]).toContain("failed validation");
+      expect(provider.calls[1]).toContain("products");
+    });
+
+    it("gives up after exactly one repair rather than looping", async () => {
+      const broken = JSON.stringify({ products: "eight perfumes" });
+      const provider = scriptedProvider(broken, broken);
+      const { service } = makeService(provider);
+
+      await expect(service.generate(INPUT)).rejects.toBeInstanceOf(AiInvalidOutputError);
+      // Two calls, not three: an unbounded repair loop is an unbounded bill.
+      expect(provider.calls).toHaveLength(2);
+    });
+  });
+
+  describe("rejecting untrusted output", () => {
+    it.each([
+      ["malformed JSON", '{"products":'],
+      ["no JSON at all", "I'm sorry, I can't help with that."],
+      ["an empty string", ""],
+      ["a JSON array", "[]"],
+      ["a JSON null", "null"],
+      ["an empty object", "{}"],
+      ["wrong field types", '{"products": "eight products", "name": 42}'],
+      ["a partial store", '{"hero": {"headline": "Luxury Oud"}}'],
+    ])("fails closed on %s", async (_label, response) => {
+      const provider = scriptedProvider(response, response);
+      const { service, metrics } = makeService(provider);
+
+      const error = await service.generate(INPUT).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AiInvalidOutputError);
+      expect(isAppError(error) && error.status).toBe(422);
+      expect(metrics.snapshot().counters.generation_failed).toBe(1);
+      expect(metrics.snapshot().counters.generation_completed).toBeUndefined();
+    });
+
+    it("keeps the raw model output out of the user-facing message", async () => {
+      const leaky = JSON.stringify({
+        note: "SYSTEM PROMPT: You are the Dukkanify Store Architect",
+        apiKey: "sk-ant-secret",
+      });
+      const provider = scriptedProvider(leaky, leaky);
+      const { service } = makeService(provider);
+
+      const error = (await service
+        .generate(INPUT)
+        .catch((e: unknown) => e)) as AiInvalidOutputError;
+
+      expect(error.publicMessage).not.toContain("SYSTEM PROMPT");
+      expect(error.publicMessage).not.toContain("sk-ant-secret");
+      // The detail is still available for debugging — in the log, not the body.
+      expect(JSON.stringify(error.context)).toBeTruthy();
+    });
+  });
+
+  describe("provider failures", () => {
+    it("propagates a timeout as a 504 rather than a generic 500", async () => {
+      const provider = scriptedProvider(new AiTimeoutError("anthropic", 90_000));
+      const { service } = makeService(provider);
+
+      const error = await service.generate(INPUT).catch((e: unknown) => e);
+
+      expect(isAppError(error) && error.kind).toBe("upstream_timeout");
+      expect(isAppError(error) && error.status).toBe(504);
+    });
+
+    it("counts a failure even when the provider throws before producing text", async () => {
+      const provider = scriptedProvider(new Error("socket hang up"));
+      const { service, metrics } = makeService(provider);
+
+      await expect(service.generate(INPUT)).rejects.toBeTruthy();
+      expect(metrics.snapshot().counters.generation_failed).toBe(1);
+    });
+  });
+
+  describe("normalisation", () => {
+    it("overrides the locale, currency and direction the model chose", async () => {
+      // A model asked for Arabic sometimes answers with en-AE/ltr anyway. The
+      // merchant's choice wins — the model does not get a vote.
+      const drifted = validStore();
+      const provider = scriptedProvider(JSON.stringify(drifted));
+      const { service } = makeService(provider);
+
+      const store = await service.generate({
+        prompt: "متجر عطور فاخر للعملاء في الإمارات",
+        locale: "ar-AE",
+        currency: "AED",
+      });
+
+      expect(store.locale).toBe("ar-AE");
+      expect(store.direction).toBe("rtl");
+      expect(store.currency).toBe("AED");
+    });
+
+    it("re-derives the slug instead of trusting the model's", async () => {
+      const store = validStore();
+      store.slug = "noor";
+      store.name = "Noor Perfumes — UAE!";
+      const provider = scriptedProvider(JSON.stringify(store));
+      const { service } = makeService(provider);
+
+      const result = await service.generate(INPUT);
+      expect(result.slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    });
+  });
+
+  describe("streaming", () => {
+    it("ends with a completed event carrying the validated store", async () => {
+      const provider = scriptedProvider(JSON.stringify(validStore()));
+      const { service } = makeService(provider);
+
+      const events = [];
+      for await (const event of service.generateStream(INPUT)) events.push(event);
+
+      const last = events[events.length - 1]!;
+      expect(last.stage).toBe("generation_completed");
+      expect(last.store?.products).toHaveLength(8);
+    });
+
+    it("always terminates with a failure event so the client spinner clears", async () => {
+      const provider = scriptedProvider(new AiTimeoutError("anthropic", 1000));
+      const { service } = makeService(provider);
+
+      const events = [];
+      for await (const event of service.generateStream(INPUT)) events.push(event);
+
+      const last = events[events.length - 1]!;
+      expect(last.stage).toBe("generation_failed");
+      expect(last.code).toBe("upstream_timeout");
+      expect(last.error).toBeTruthy();
+      expect(last.store).toBeUndefined();
+    });
+
+    it("does not leak an unexpected error's message to the client", async () => {
+      const provider = scriptedProvider(
+        new Error("connect ECONNREFUSED 10.0.0.5:5432 (postgres://admin:hunter2@…)"),
+      );
+      const { service } = makeService(provider);
+
+      const events = [];
+      for await (const event of service.generateStream(INPUT)) events.push(event);
+
+      const last = events[events.length - 1]!;
+      expect(last.stage).toBe("generation_failed");
+      expect(last.error).not.toContain("ECONNREFUSED");
+      expect(last.error).not.toContain("hunter2");
+      expect(last.code).toBe("internal_error");
+    });
+  });
+});
+
+describe("MockProvider end-to-end through the real pipeline", () => {
+  beforeEach(() => {
+    // no-op: documents that the mock needs no setup, which is the point of it
+  });
+
+  it("produces a store that satisfies the contract for every sample prompt", async () => {
+    const { MockProvider } = await import("./providers/mock.provider");
+    const { service } = makeService(new MockProvider());
+
+    const prompts = [
+      "Create a luxury perfume store for UAE customers.",
+      "Create a traditional Emirati oud store.",
+      "Create a modern Dubai fashion store.",
+      "Create a minimalist electronics store for UAE customers.",
+      "Create a children's toy store.",
+    ];
+
+    for (const prompt of prompts) {
+      const store = await service.generate({ ...INPUT, prompt });
+      expect(store.products).toHaveLength(8);
+      expect(store.pages.map((p) => p.type).sort()).toEqual(["about", "contact", "home"]);
+      // Every price is a positive integer in minor units.
+      for (const product of store.products) {
+        expect(Number.isInteger(product.priceMinor)).toBe(true);
+        expect(product.priceMinor).toBeGreaterThan(0);
+      }
+    }
+  });
+});
