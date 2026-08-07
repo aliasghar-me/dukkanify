@@ -57,7 +57,7 @@ export async function generateStoreStream(
   input: { prompt: string; locale: "en-AE" | "ar-AE"; currency: "AED" },
   onEvent: (e: GenerationEvent) => void,
 ): Promise<void> {
-  const res = await fetch(`${API}/ai/generate/stream`, {
+  const res = await fetch(`${API}/generate/stream`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

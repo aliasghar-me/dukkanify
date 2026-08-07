@@ -4,7 +4,9 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { AiGenerationService } from "./ai-generation.service";
 import { GenerateDto } from "./dto/generate.dto";
 
-@Controller("ai")
+// Mounted at the root so the paths match the assessment spec literally:
+// POST /generate and POST /generate/stream.
+@Controller()
 @UseGuards(JwtAuthGuard) // generation is an authenticated action
 export class AiController {
   constructor(private readonly generation: AiGenerationService) {}
