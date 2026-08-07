@@ -40,6 +40,13 @@ export class PromptService {
       "4. Pages must be exactly: one home, one about, one contact.",
       "5. The home page must include a hero section and a products section.",
       "6. Colours are hex (#RRGGBB). Fonts must come from the allowed enums.",
+      ...(ctx.direction === "rtl"
+        ? [
+            "   For this Arabic store, headingFont and bodyFont MUST be Cairo or",
+            "   Tajawal — the other families have no Arabic glyphs and would render",
+            "   as fallback text.",
+          ]
+        : []),
       "7. Every field must satisfy the schema below.",
       "",
       "The response MUST validate against this JSON schema:",

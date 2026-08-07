@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
+  supportsArabic,
   parseStoreDefinition,
   defaultCulturalContext,
   slugify,
@@ -157,12 +158,39 @@ export class AiGenerationService {
    * does not get a vote on them, and the slug is re-derived rather than trusted.
    */
   private normalise(store: StoreDefinition, input: GenerationInput): StoreDefinition {
+    const isRtl = input.locale === "ar-AE";
     return {
       ...store,
       slug: slugify(store.slug || store.name),
       locale: input.locale,
       currency: input.currency,
-      direction: input.locale === "ar-AE" ? "rtl" : "ltr",
+      direction: isRtl ? "rtl" : "ltr",
+      theme: isRtl ? withArabicFonts(store.theme) : store.theme,
     };
   }
+}
+
+/**
+ * Forces an Arabic-capable type stack on an RTL store.
+ *
+ * The schema can't express this: `direction` is overwritten during
+ * normalisation, so at validation time the model's font choice and the final
+ * locale haven't met yet. Left alone, a model that picks Playfair Display for an
+ * `ar-AE` store produces a page with no Arabic glyphs — the browser silently
+ * falls back and the storefront renders in a font nobody chose.
+ *
+ * A Latin family is replaced; a family that already covers Arabic is kept, so
+ * the model's taste survives wherever it is actually usable.
+ */
+function withArabicFonts(theme: StoreDefinition["theme"]): StoreDefinition["theme"] {
+  const { headingFont, bodyFont } = theme.typography;
+  if (supportsArabic(headingFont) && supportsArabic(bodyFont)) return theme;
+
+  return {
+    ...theme,
+    typography: {
+      headingFont: supportsArabic(headingFont) ? headingFont : "Cairo",
+      bodyFont: supportsArabic(bodyFont) ? bodyFont : "Tajawal",
+    },
+  };
 }

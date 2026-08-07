@@ -5,9 +5,13 @@ import type {
   SectionType,
   StoreDefinition,
   ProductDef,
+  PageDef,
 } from "@dukkanify/core";
 import { formatMoney } from "@dukkanify/core";
+import Link from "next/link";
+import { useState } from "react";
 import { ProductImage } from "./ProductImage";
+import { headingStyle, radiusStyle, themeStyle } from "./fonts";
 
 /**
  * The renderer OWNS the UI. The AI only produced a validated StoreDefinition;
@@ -20,6 +24,11 @@ import { ProductImage } from "./ProductImage";
 interface SectionProps<T extends SectionDef = SectionDef> {
   section: T;
   store: StoreDefinition;
+  /** The category currently filtering the product grid, if any. */
+  activeCategory?: string | null;
+  /** Toggles that filter. Lifted to the renderer so the categories section and
+   *  the products section — which are siblings — stay in step. */
+  onSelectCategory?: (category: string | null) => void;
 }
 
 function HeroSection({ section, store }: SectionProps) {
@@ -32,6 +41,7 @@ function HeroSection({ section, store }: SectionProps) {
     >
       <h1
         className="mx-auto max-w-3xl text-4xl font-bold sm:text-5xl"
+        style={headingStyle}
         data-edit="hero.headline"
       >
         {section.headline}
@@ -43,8 +53,8 @@ function HeroSection({ section, store }: SectionProps) {
         {section.subheadline}
       </p>
       <button
-        className="mt-8 rounded-md px-6 py-3 font-medium text-white"
-        style={{ background: palette.primary }}
+        className="mt-8 px-6 py-3 font-medium text-white"
+        style={{ background: palette.primary, ...radiusStyle }}
       >
         {section.ctaLabel}
       </button>
@@ -52,41 +62,76 @@ function HeroSection({ section, store }: SectionProps) {
   );
 }
 
-function CategoriesSection({ section, store }: SectionProps) {
+function CategoriesSection({
+  section,
+  store,
+  activeCategory,
+  onSelectCategory,
+}: SectionProps) {
   if (section.type !== "categories") return null;
+  const { accent } = store.theme.palette;
+
   return (
     <section
       className="border-y px-6 py-10"
-      style={{ borderColor: store.theme.palette.accent }}
+      style={{ borderColor: accent }}
+      aria-label={section.title}
     >
       <h2 className="mb-6 text-center text-sm uppercase tracking-widest opacity-70">
         {section.title}
       </h2>
       <div className="mx-auto flex max-w-4xl flex-wrap justify-center gap-3">
-        {section.categories.map((c) => (
-          <span
-            key={c}
-            className="rounded-full px-4 py-1.5 text-sm"
-            style={{ background: store.theme.palette.accent, color: "#fff" }}
-          >
-            {c}
-          </span>
-        ))}
+        {section.categories.map((c) => {
+          const isActive = activeCategory === c;
+          return (
+            <button
+              key={c}
+              type="button"
+              // Clicking the active chip clears the filter, so there is always a
+              // way back to the full catalogue without a reload.
+              onClick={() => onSelectCategory?.(isActive ? null : c)}
+              aria-pressed={isActive}
+              className="rounded-full px-4 py-1.5 text-sm transition"
+              style={
+                isActive
+                  ? { background: accent, color: "#fff" }
+                  : { border: `1px solid ${accent}`, color: accent }
+              }
+            >
+              {c}
+            </button>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-function ProductsSection({ section, store }: SectionProps) {
+function ProductsSection({ section, store, activeCategory }: SectionProps) {
   if (section.type !== "products") return null;
+  // Case-insensitive: the model writes category names twice — once on the
+  // categories section, once on each product — and they can differ in casing.
+  const visible = activeCategory
+    ? store.products.filter(
+        (p) => p.category.toLowerCase() === activeCategory.toLowerCase(),
+      )
+    : store.products;
+
   return (
     <section
       className="px-6 py-16"
       style={{ background: store.theme.palette.background }}
     >
-      <h2 className="mb-10 text-center text-2xl font-semibold">{section.title}</h2>
+      <h2 className="mb-10 text-center text-2xl font-semibold" style={headingStyle}>
+        {section.title}
+      </h2>
+      {visible.length === 0 && (
+        <p className="text-center text-sm opacity-70">
+          No products in this category yet.
+        </p>
+      )}
       <div className="mx-auto grid max-w-5xl grid-cols-2 gap-6 sm:grid-cols-4">
-        {store.products.map((p: ProductDef, i) => (
+        {visible.map((p: ProductDef, i) => (
           <article
             key={i}
             className="overflow-hidden rounded-lg border bg-white/60 shadow-sm"
@@ -97,7 +142,9 @@ function ProductsSection({ section, store }: SectionProps) {
               accent={store.theme.palette.accent}
             />
             <div className="p-3">
-              <h3 className="truncate text-sm font-medium">{p.name}</h3>
+              <h3 className="truncate text-sm font-medium" style={headingStyle}>
+                {p.name}
+              </h3>
               <p
                 className="mt-1 text-sm font-semibold"
                 style={{ color: store.theme.palette.primary }}
@@ -120,7 +167,9 @@ function RichTextSection({ section, store }: SectionProps) {
       style={{ background: store.theme.palette.background }}
     >
       <div className="mx-auto max-w-2xl text-center">
-        <h2 className="mb-4 text-2xl font-semibold">{section.title}</h2>
+        <h2 className="mb-4 text-2xl font-semibold" style={headingStyle}>
+          {section.title}
+        </h2>
         <p className="opacity-80">{section.body}</p>
       </div>
     </section>
@@ -135,7 +184,9 @@ function ContactSection({ section, store }: SectionProps) {
       style={{ background: store.theme.palette.background }}
     >
       <div className="mx-auto max-w-md text-center">
-        <h2 className="mb-4 text-2xl font-semibold">{section.title}</h2>
+        <h2 className="mb-4 text-2xl font-semibold" style={headingStyle}>
+          {section.title}
+        </h2>
         <p className="opacity-80">{section.address}</p>
         <p className="mt-2 opacity-80">{section.email}</p>
         <p className="opacity-80">{section.phone}</p>
@@ -151,7 +202,9 @@ function TestimonialsSection({ section, store }: SectionProps) {
       className="px-6 py-16"
       style={{ background: store.theme.palette.background }}
     >
-      <h2 className="mb-10 text-center text-2xl font-semibold">{section.title}</h2>
+      <h2 className="mb-10 text-center text-2xl font-semibold" style={headingStyle}>
+        {section.title}
+      </h2>
       <div className="mx-auto grid max-w-4xl gap-6 sm:grid-cols-2">
         {section.items.map((t, i) => (
           <blockquote key={i} className="rounded-lg border bg-white/60 p-5">
@@ -179,14 +232,92 @@ const SECTION_REGISTRY: Record<SectionType, (props: SectionProps) => JSX.Element
     testimonials: TestimonialsSection,
   };
 
+/**
+ * One nav entry, rendered three ways depending on the surface:
+ * a `<Link>` on the public storefront, a `<button>` in the builder preview
+ * (which switches pages in memory), and plain text when neither is available.
+ * `aria-current` marks the active page in all three.
+ */
+function StoreNavItem({
+  page,
+  isCurrent,
+  href,
+  onNavigate,
+}: {
+  page: PageDef;
+  isCurrent: boolean;
+  href?: string;
+  onNavigate?: (pageSlug: string) => void;
+}) {
+  const className = isCurrent ? "font-medium underline underline-offset-4" : "opacity-80";
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={className}
+        aria-current={isCurrent ? "page" : undefined}
+      >
+        {page.title}
+      </Link>
+    );
+  }
+  if (onNavigate) {
+    return (
+      <button
+        type="button"
+        onClick={() => onNavigate(page.slug)}
+        className={className}
+        aria-current={isCurrent ? "page" : undefined}
+      >
+        {page.title}
+      </button>
+    );
+  }
+  return <span className={className}>{page.title}</span>;
+}
+
+export interface StoreRendererProps {
+  store: StoreDefinition;
+  /** Which page to show. Defaults to the home page. */
+  pageSlug?: string;
+  /**
+   * Route prefix for the public storefront, e.g. `/store/noor`. When set, the
+   * nav renders real links so About and Contact are reachable and crawlable.
+   */
+  linkBase?: string;
+  /**
+   * Builder preview: switch pages in memory instead of navigating, so an unsaved
+   * store can be inspected page by page without a round trip.
+   */
+  onNavigate?: (pageSlug: string) => void;
+}
+
 export function StoreRenderer({
   store,
-  pageSlug = "home",
-}: {
-  store: StoreDefinition;
-  pageSlug?: string;
-}) {
-  const page = store.pages.find((p) => p.slug === pageSlug) ?? store.pages[0];
+  pageSlug,
+  linkBase,
+  onNavigate,
+}: StoreRendererProps) {
+  // The home page's slug is model-generated ("home", "الرئيسية", …), so resolve
+  // by slug when one is asked for and fall back to the page typed `home` —
+  // never to `pages[0]`, whose order the model also chose.
+  const home = store.pages.find((p) => p.type === "home") ?? store.pages[0];
+  const page = pageSlug ? (store.pages.find((p) => p.slug === pageSlug) ?? home) : home;
+  // Filtering lives here, not in a section: the chips and the grid are siblings.
+  //
+  // The selection is stored *with* the page it was made on and read back only
+  // when they still match, so switching pages in the builder — where this
+  // component stays mounted — clears the filter without an effect. On the public
+  // storefront each page is its own route, so it resets by remounting anyway.
+  const [filter, setFilter] = useState<{ pageSlug: string; category: string | null }>({
+    pageSlug: page?.slug ?? "",
+    category: null,
+  });
+  const activeCategory = filter.pageSlug === page?.slug ? filter.category : null;
+  const setActiveCategory = (category: string | null) =>
+    setFilter({ pageSlug: page?.slug ?? "", category });
+
   if (!page) return null;
 
   return (
@@ -206,6 +337,7 @@ export function StoreRenderer({
       style={{
         background: store.theme.palette.background,
         color: store.theme.palette.foreground,
+        ...themeStyle(store.theme),
       }}
     >
       <header
@@ -218,16 +350,38 @@ export function StoreRenderer({
         >
           {store.name}
         </span>
-        <nav aria-label="Store pages" className="flex gap-4 text-sm opacity-80">
+        <nav aria-label="Store pages" className="flex gap-4 text-sm">
           {store.pages.map((p) => (
-            <span key={p.slug}>{p.title}</span>
+            <StoreNavItem
+              key={p.slug}
+              page={p}
+              isCurrent={p.slug === page.slug}
+              // The home page is the storefront root, so it links to the base
+              // rather than /store/<slug>/<home-slug> — one canonical URL per page.
+              href={
+                linkBase
+                  ? p.type === "home"
+                    ? linkBase
+                    : `${linkBase}/${encodeURIComponent(p.slug)}`
+                  : undefined
+              }
+              onNavigate={onNavigate}
+            />
           ))}
         </nav>
       </header>
 
       {page.sections.map((section, i) => {
         const Component = SECTION_REGISTRY[section.type];
-        return Component ? <Component key={i} section={section} store={store} /> : null;
+        return Component ? (
+          <Component
+            key={i}
+            section={section}
+            store={store}
+            activeCategory={activeCategory}
+            onSelectCategory={setActiveCategory}
+          />
+        ) : null;
       })}
 
       <footer className="px-6 py-8 text-center text-xs opacity-60">

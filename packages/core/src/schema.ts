@@ -19,6 +19,45 @@ const hexColor = z.string().regex(HEX, "must be a hex color, e.g. #C8A24B");
 
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "must be a url-safe slug");
 
+/**
+ * The enumerable halves of the design system, exported so the editor UI can be
+ * generated from the contract instead of repeating these literals. Adding a font
+ * here is the only edit needed for it to appear in the editor's picker — and the
+ * renderer's font map is keyed by the same union, so it won't compile until the
+ * family is actually wired up.
+ */
+export const HEADING_FONTS = [
+  "Cairo",
+  "Tajawal",
+  "Playfair Display",
+  "Inter",
+  "Poppins",
+] as const;
+export const BODY_FONTS = ["Cairo", "Tajawal", "Inter", "Poppins", "Lato"] as const;
+export const RADII = ["none", "sm", "md", "lg", "full"] as const;
+
+/**
+ * The families that actually ship Arabic glyphs. Picking Playfair Display for an
+ * `ar-AE` store is not a style choice — the browser has no glyphs to draw and
+ * silently falls back to a system font, so the storefront renders in something
+ * nobody chose. Generation coerces to one of these for RTL locales.
+ */
+export const ARABIC_CAPABLE_FONTS = ["Cairo", "Tajawal"] as const;
+export type ArabicCapableFont = (typeof ARABIC_CAPABLE_FONTS)[number];
+
+export function supportsArabic(font: string): font is ArabicCapableFont {
+  return (ARABIC_CAPABLE_FONTS as readonly string[]).includes(font);
+}
+/** The palette roles a theme defines, in the order an editor should show them. */
+export const PALETTE_ROLES = [
+  "primary",
+  "secondary",
+  "accent",
+  "background",
+  "foreground",
+] as const;
+export type PaletteRole = (typeof PALETTE_ROLES)[number];
+
 /** Design tokens. Deliberately small and enumerable so the renderer is total. */
 export const ThemeSchema = z.object({
   palette: z.object({
@@ -29,10 +68,10 @@ export const ThemeSchema = z.object({
     accent: hexColor,
   }),
   typography: z.object({
-    headingFont: z.enum(["Cairo", "Tajawal", "Playfair Display", "Inter", "Poppins"]),
-    bodyFont: z.enum(["Cairo", "Tajawal", "Inter", "Poppins", "Lato"]),
+    headingFont: z.enum(HEADING_FONTS),
+    bodyFont: z.enum(BODY_FONTS),
   }),
-  radius: z.enum(["none", "sm", "md", "lg", "full"]).default("md"),
+  radius: z.enum(RADII).default("md"),
 });
 export type Theme = z.infer<typeof ThemeSchema>;
 
