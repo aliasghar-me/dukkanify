@@ -18,7 +18,9 @@ export function InlineEditor({
   onChange: (next: StoreDefinition) => void;
 }) {
   const home = store.pages.find((p) => p.type === "home");
-  const hero = home?.sections.find((s): s is Extract<SectionDef, { type: "hero" }> => s.type === "hero");
+  const hero = home?.sections.find(
+    (s): s is Extract<SectionDef, { type: "hero" }> => s.type === "hero",
+  );
 
   function updateHero(patch: Partial<Extract<SectionDef, { type: "hero" }>>) {
     onChange({
@@ -28,7 +30,9 @@ export function InlineEditor({
           ? p
           : {
               ...p,
-              sections: p.sections.map((s) => (s.type === "hero" ? { ...s, ...patch } : s)),
+              sections: p.sections.map((s) =>
+                s.type === "hero" ? { ...s, ...patch } : s,
+              ),
             },
       ),
     });
@@ -38,13 +42,29 @@ export function InlineEditor({
     <div className="space-y-3 rounded-md bg-sand/5 p-3">
       <p className="text-xs uppercase tracking-widest text-sand/60">Edit</p>
 
-      <Field label="Store name" value={store.name} onChange={(name) => onChange({ ...store, name })} />
+      <Field
+        label="Store name"
+        value={store.name}
+        onChange={(name) => onChange({ ...store, name })}
+      />
 
       {hero && (
         <>
-          <Field label="Hero headline" value={hero.headline} onChange={(headline) => updateHero({ headline })} />
-          <Field label="Hero subheadline" value={hero.subheadline} onChange={(subheadline) => updateHero({ subheadline })} />
-          <Field label="CTA label" value={hero.ctaLabel} onChange={(ctaLabel) => updateHero({ ctaLabel })} />
+          <Field
+            label="Hero headline"
+            value={hero.headline}
+            onChange={(headline) => updateHero({ headline })}
+          />
+          <Field
+            label="Hero subheadline"
+            value={hero.subheadline}
+            onChange={(subheadline) => updateHero({ subheadline })}
+          />
+          <Field
+            label="CTA label"
+            value={hero.ctaLabel}
+            onChange={(ctaLabel) => updateHero({ ctaLabel })}
+          />
         </>
       )}
 

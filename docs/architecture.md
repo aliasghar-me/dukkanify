@@ -51,7 +51,7 @@ Generated code is an untrusted, hard-to-control artifact. We constrain the model
 We don't try to eliminate them at the model level — we constrain the output. The model can only produce the schema; Zod validates structure and domain rules (exactly 8 products, positive prices, locale/direction consistency) before anything persists. On failure it gets one repair attempt with the concrete errors; if it still fails we reject.
 
 **"Why PostgreSQL / relational?"**
-Users, stores, pages, sections and products are relational with real query patterns and constraints. JSONB is used only for polymorphic section *config*, still schema-validated.
+Users, stores, pages, sections and products are relational with real query patterns and constraints. JSONB is used only for polymorphic section _config_, still schema-validated.
 
 **"Why NestJS?"**
 Its module + DI boundaries keep auth, AI, stores and persistence isolated — extensible without becoming a monolith-in-one-service.

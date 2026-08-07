@@ -37,8 +37,15 @@ export function BuilderClient() {
 
   // History powers live preview + undo/redo (bonus). Editing setState updates
   // the preview instantly with no page refresh.
-  const { state: store, set: setStore, undo, redo, canUndo, canRedo, reset } =
-    useHistory<StoreDefinition | null>(null);
+  const {
+    state: store,
+    set: setStore,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    reset,
+  } = useHistory<StoreDefinition | null>(null);
 
   const generate = useCallback(async () => {
     setBusy(true);
@@ -120,7 +127,11 @@ export function BuilderClient() {
                 size="sm"
                 variant={locale === l ? "gold" : "outline"}
                 onClick={() => setLocale(l)}
-                className={locale === l ? "" : "border-sand/20 bg-transparent text-sand/70 hover:bg-sand/10 hover:text-sand"}
+                className={
+                  locale === l
+                    ? ""
+                    : "border-sand/20 bg-transparent text-sand/70 hover:bg-sand/10 hover:text-sand"
+                }
               >
                 {l === "en-AE" ? "English" : "العربية"}
               </Button>
@@ -146,7 +157,9 @@ export function BuilderClient() {
           </ul>
         )}
 
-        {error && <p className="rounded bg-red-500/20 p-2 text-sm text-red-200">{error}</p>}
+        {error && (
+          <p className="rounded bg-red-500/20 p-2 text-sm text-red-200">{error}</p>
+        )}
 
         {store && (
           <>
@@ -169,7 +182,12 @@ export function BuilderClient() {
                 Redo
               </Button>
             </div>
-            <Button onClick={persist} disabled={busy} variant="success" className="w-full">
+            <Button
+              onClick={persist}
+              disabled={busy}
+              variant="success"
+              className="w-full"
+            >
               {saved ? "Save changes" : "Save store"}
             </Button>
 

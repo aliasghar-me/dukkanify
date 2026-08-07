@@ -31,9 +31,9 @@ export default function LandingPage() {
           <span className="text-gold">We build the store.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-lg text-sand/80">
-          Type a sentence like “a luxury oud & perfume store for the UAE.”
-          Dukkanify generates a live, editable, Arabic-first storefront — theme,
-          products, pages and all — in seconds.
+          Type a sentence like “a luxury oud & perfume store for the UAE.” Dukkanify
+          generates a live, editable, Arabic-first storefront — theme, products, pages and
+          all — in seconds.
         </p>
         <div className="mt-10 flex justify-center gap-4">
           <Button asChild variant="gold" size="lg">
@@ -68,9 +68,18 @@ export default function LandingPage() {
       <section id="features" className="px-6 py-20">
         <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2">
           {[
-            ["Arabic-first & RTL", "Generate native Arabic storefronts with proper right-to-left layout."],
-            ["Validated, not hallucinated", "The AI emits typed data checked against a strict schema — never arbitrary code."],
-            ["Live inline editing", "Change titles, colours and copy with instant preview and undo/redo."],
+            [
+              "Arabic-first & RTL",
+              "Generate native Arabic storefronts with proper right-to-left layout.",
+            ],
+            [
+              "Validated, not hallucinated",
+              "The AI emits typed data checked against a strict schema — never arbitrary code.",
+            ],
+            [
+              "Live inline editing",
+              "Change titles, colours and copy with instant preview and undo/redo.",
+            ],
             ["Version history", "Every save is an immutable snapshot you can restore."],
           ].map(([title, body]) => (
             <div key={title} className="rounded-lg border border-sand/10 p-6">
