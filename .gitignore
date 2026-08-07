@@ -31,3 +31,6 @@ pnpm-debug.log*
 
 # test / coverage
 coverage/
+
+# next.js generated types
+next-env.d.ts
