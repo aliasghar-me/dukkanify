@@ -17,7 +17,10 @@ export class StoresRepository {
       where: { id, ownerId },
       include: {
         products: { orderBy: { order: "asc" } },
-        pages: { include: { sections: { orderBy: { order: "asc" } } }, orderBy: { order: "asc" } },
+        pages: {
+          include: { sections: { orderBy: { order: "asc" } } },
+          orderBy: { order: "asc" },
+        },
         versions: { orderBy: { version: "desc" } },
       },
     });
@@ -28,7 +31,10 @@ export class StoresRepository {
       where: { slug, status: "published" },
       include: {
         products: { orderBy: { order: "asc" } },
-        pages: { include: { sections: { orderBy: { order: "asc" } } }, orderBy: { order: "asc" } },
+        pages: {
+          include: { sections: { orderBy: { order: "asc" } } },
+          orderBy: { order: "asc" },
+        },
       },
     });
   }
@@ -55,7 +61,11 @@ export class StoresRepository {
     const { ownerId, storeId, label, def } = params;
 
     return this.prisma.$transaction(async (tx) => {
-      const uniqueSlug = await this.ensureUniqueSlug(tx, slugify(def.slug || def.name), storeId);
+      const uniqueSlug = await this.ensureUniqueSlug(
+        tx,
+        slugify(def.slug || def.name),
+        storeId,
+      );
 
       const store = storeId
         ? await tx.store.update({
