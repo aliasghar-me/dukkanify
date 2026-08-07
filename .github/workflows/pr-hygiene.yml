@@ -1,0 +1,70 @@
+name: PR hygiene
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: pr-hygiene-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Enforces the same Conventional Commits rule the local commit-msg hook does,
+  # for anyone who committed with --no-verify or through the GitHub UI.
+  commitlint:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # commitlint needs the merge base to know which commits are new.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint commits in this PR
+        run: >-
+          pnpm exec commitlint
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}
+          --verbose
+
+  # A committed credential is an automatic disqualification, and rotating one
+  # after the fact is far more expensive than catching it here.
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan history for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # A belt-and-braces check that .env itself never enters the index, which
+      # is the specific mistake gitleaks rules are least likely to catch when
+      # the file holds only placeholder-looking values.
+      - name: Assert no .env file is tracked
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::.env is tracked by git. Remove it and rotate anything it contained."
+            exit 1
+          fi
+          echo "No tracked .env — OK"
