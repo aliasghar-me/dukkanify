@@ -17,9 +17,7 @@ import { CURRENCIES, LOCALES, DIRECTIONS } from "./cultural";
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const hexColor = z.string().regex(HEX, "must be a hex color, e.g. #C8A24B");
 
-const slug = z
-  .string()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "must be a url-safe slug");
+const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "must be a url-safe slug");
 
 /** Design tokens. Deliberately small and enumerable so the renderer is total. */
 export const ThemeSchema = z.object({
@@ -183,7 +181,19 @@ export type StoreStatus = (typeof STORE_STATUSES)[number];
 
 /** Input a merchant provides to the generator. */
 export const GenerationInputSchema = z.object({
-  prompt: z.string().min(8).max(1000),
+  // Trimmed *before* the length check, so "        " is rejected as empty
+  // rather than passing an 8-character minimum on whitespace alone. The upper
+  // bound is a cost control as much as a validation rule: prompt length drives
+  // the bill, and a 10,000-character prompt is abuse, not a merchant.
+  prompt: z
+    .string()
+    .transform((s) => s.trim())
+    .pipe(
+      z
+        .string()
+        .min(8, "Describe your store in at least 8 characters")
+        .max(1000, "Keep your description under 1000 characters"),
+    ),
   locale: z.enum(LOCALES).default("en-AE"),
   currency: z.enum(CURRENCIES).default("AED"),
 });
@@ -208,21 +218,29 @@ export interface GenerationEvent {
   message: string;
   /** Present only on generation_completed. */
   store?: StoreDefinition;
-  /** Present only on generation_failed. */
+  /** Present only on generation_failed — a safe, user-facing sentence. */
   error?: string;
+  /**
+   * Present only on generation_failed. Stable machine-readable cause
+   * ("upstream_timeout", "ai_invalid_output", …) so the client can decide
+   * whether to offer a retry without string-matching the message.
+   */
+  code?: string;
 }
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 
 export function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60) || "store";
+  return (
+    input
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "store"
+  );
 }
 
 /**
@@ -231,9 +249,7 @@ export function slugify(input: string): string {
  */
 export function parseStoreDefinition(
   data: unknown,
-):
-  | { ok: true; store: StoreDefinition }
-  | { ok: false; issues: z.ZodIssue[] } {
+): { ok: true; store: StoreDefinition } | { ok: false; issues: z.ZodIssue[] } {
   const result = StoreDefinitionSchema.safeParse(data);
   if (result.success) return { ok: true, store: result.data };
   return { ok: false, issues: result.error.issues };
