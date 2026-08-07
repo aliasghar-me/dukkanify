@@ -1,6 +1,7 @@
 "use client";
 
 import type { StoreDefinition, SectionDef } from "@dukkanify/core";
+import { Input } from "@/components/ui/input";
 
 /**
  * Inline editor for the highest-value fields (hero copy, brand colour, store
@@ -80,10 +81,10 @@ function Field({
   return (
     <label className="block">
       <span className="text-xs text-sand/70">{label}</span>
-      <input
+      <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded bg-sand/10 px-2 py-1.5 text-sm text-sand outline-none focus:ring-1 focus:ring-gold/60"
+        className="mt-1 h-9 border-sand/20 bg-sand/10 text-sand"
       />
     </label>
   );

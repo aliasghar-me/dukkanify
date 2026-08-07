@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -14,9 +15,9 @@ export default function LandingPage() {
         <nav className="flex items-center gap-6 text-sm text-sand/80">
           <a href="#how">How it works</a>
           <a href="#features">Features</a>
-          <Link href="/dashboard" className="rounded-md bg-gold px-4 py-2 font-medium text-oud">
-            Dashboard
-          </Link>
+          <Button asChild variant="gold" size="sm">
+            <Link href="/dashboard">Dashboard</Link>
+          </Button>
         </nav>
       </header>
 
@@ -35,18 +36,17 @@ export default function LandingPage() {
           products, pages and all — in seconds.
         </p>
         <div className="mt-10 flex justify-center gap-4">
-          <a
-            href={`${API}/auth/google`}
-            className="rounded-md bg-gold px-6 py-3 font-medium text-oud"
+          <Button asChild variant="gold" size="lg">
+            <a href={`${API}/auth/google`}>Continue with Google</a>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="border-gold/40 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
           >
-            Continue with Google
-          </a>
-          <Link
-            href="/builder"
-            className="rounded-md border border-gold/40 px-6 py-3 font-medium text-sand"
-          >
-            Try the builder
-          </Link>
+            <Link href="/builder">Try the builder</Link>
+          </Button>
         </div>
       </section>
 

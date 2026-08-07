@@ -6,6 +6,8 @@ import { generateStoreStream, saveStore } from "@/lib/api";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
 import { useHistory } from "./useHistory";
 import { InlineEditor } from "./InlineEditor";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 const STAGE_LABELS: Partial<Record<GenerationStage, string>> = {
   generation_started: "Understanding your request",
@@ -80,32 +82,33 @@ export function BuilderClient() {
 
         <div className="space-y-2">
           <label className="text-xs uppercase tracking-widest text-sand/60">Prompt</label>
-          <textarea
+          <Textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             rows={5}
-            className="w-full rounded-md bg-sand/10 p-3 text-sm text-sand outline-none ring-gold/50 focus:ring-2"
+            className="border-sand/20 bg-sand/10 text-sand placeholder:text-sand/40"
           />
           <div className="flex gap-2 text-sm">
             {(["en-AE", "ar-AE"] as const).map((l) => (
-              <button
+              <Button
                 key={l}
+                size="sm"
+                variant={locale === l ? "gold" : "outline"}
                 onClick={() => setLocale(l)}
-                className={`rounded px-3 py-1 ${
-                  locale === l ? "bg-gold text-oud" : "bg-sand/10 text-sand/70"
-                }`}
+                className={locale === l ? "" : "border-sand/20 bg-transparent text-sand/70 hover:bg-sand/10 hover:text-sand"}
               >
                 {l === "en-AE" ? "English" : "العربية"}
-              </button>
+              </Button>
             ))}
           </div>
-          <button
+          <Button
             onClick={generate}
             disabled={busy || prompt.trim().length < 8}
-            className="w-full rounded-md bg-gold py-2.5 font-medium text-oud disabled:opacity-50"
+            variant="gold"
+            className="w-full"
           >
             {busy ? "Generating…" : "Generate store"}
-          </button>
+          </Button>
         </div>
 
         {progress.length > 0 && (
@@ -124,16 +127,26 @@ export function BuilderClient() {
           <>
             <InlineEditor store={store} onChange={setStore} />
             <div className="flex gap-2">
-              <button onClick={undo} disabled={!canUndo} className="flex-1 rounded bg-sand/10 py-2 text-sm disabled:opacity-40">
+              <Button
+                onClick={undo}
+                disabled={!canUndo}
+                variant="outline"
+                className="flex-1 border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+              >
                 Undo
-              </button>
-              <button onClick={redo} disabled={!canRedo} className="flex-1 rounded bg-sand/10 py-2 text-sm disabled:opacity-40">
+              </Button>
+              <Button
+                onClick={redo}
+                disabled={!canRedo}
+                variant="outline"
+                className="flex-1 border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+              >
                 Redo
-              </button>
+              </Button>
             </div>
-            <button onClick={persist} disabled={busy} className="w-full rounded-md bg-emerald-500 py-2.5 font-medium text-white disabled:opacity-50">
+            <Button onClick={persist} disabled={busy} variant="success" className="w-full">
               {savedId ? "Save changes" : "Save store"}
-            </button>
+            </Button>
             {savedId && <p className="text-xs text-sand/60">Saved. Store id: {savedId}</p>}
           </>
         )}

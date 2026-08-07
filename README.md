@@ -65,7 +65,7 @@ This buys us:
 
 | Layer | Choice |
 |---|---|
-| Frontend | Next.js 15 (App Router), React 18, **TypeScript (strict)**, TailwindCSS |
+| Frontend | Next.js 15 (App Router), React 18, **TypeScript (strict)**, TailwindCSS, shadcn/ui |
 | Backend | NestJS 10 (modular + DI), PostgreSQL, Prisma ORM |
 | AI | Anthropic Claude (`claude-sonnet-5`) via official SDK, with a vendor-agnostic provider interface |
 | Shared | `@dukkanify/core` — the Zod contract + types + cultural design system |
@@ -83,6 +83,7 @@ dukkanify/
 │   │   │   ├── builder/         # AI prompt + live preview + inline editor
 │   │   │   └── store/[slug]/    # public storefront
 │   │   ├── components/
+│   │   │   ├── ui/              # shadcn/ui primitives (button, input, card…)
 │   │   │   ├── storefront/      # StoreRenderer + section registry
 │   │   │   └── builder/         # BuilderClient, InlineEditor, useHistory
 │   │   └── lib/                 # API client, relational→StoreDefinition mapper
@@ -148,8 +149,8 @@ System and user prompts are separated ([`apps/api/src/ai/prompt/prompt.service.t
 | `GET`  | `/auth/google` | – | Start Google OAuth |
 | `GET`  | `/auth/google/callback` | – | Mint session cookie, redirect to dashboard |
 | `GET`  | `/auth/me` | ✅ | Current user |
-| `POST` | `/ai/generate` | ✅ | Generate a validated `StoreDefinition` |
-| `POST` | `/ai/generate/stream` | ✅ | Same, streamed as SSE milestones |
+| `POST` | `/generate` | ✅ | Generate a validated `StoreDefinition` |
+| `POST` | `/generate/stream` | ✅ | Same, streamed as SSE milestones |
 | `GET`  | `/store` | ✅ | List the caller's stores |
 | `POST` | `/store` | ✅ | Persist a store (+ version snapshot) |
 | `GET`  | `/store/:id` | ✅ | Fetch an owned store |

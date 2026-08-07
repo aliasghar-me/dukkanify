@@ -2,8 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --font-sans: "Inter", system-ui, sans-serif;
+@layer base {
+  :root {
+    --font-sans: "Inter", system-ui, sans-serif;
+
+    /* shadcn/ui design tokens — a warm, Emirati-neutral base. */
+    --background: 40 33% 97%;
+    --foreground: 30 12% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 30 12% 8%;
+    --primary: 30 12% 8%;
+    --primary-foreground: 40 33% 97%;
+    --secondary: 40 20% 92%;
+    --secondary-foreground: 30 12% 12%;
+    --muted: 40 20% 92%;
+    --muted-foreground: 30 8% 40%;
+    --accent: 40 40% 88%;
+    --accent-foreground: 30 12% 12%;
+    --border: 40 15% 86%;
+    --input: 40 15% 86%;
+    --ring: 41 52% 54%;
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
 }
 
 html {
