@@ -2,22 +2,23 @@ import { Injectable } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { Strategy, type Profile, type VerifyCallback } from "passport-google-oauth20";
 import { AuthService } from "./auth.service";
+import { googleOAuthConfig } from "./auth.config";
 
 /**
  * Google OAuth 2.0. On success we upsert the user by their Google id and hand
  * off to the controller, which mints our own JWT session cookie.
+ *
+ * Only registered when credentials are actually configured — see AuthModule.
  */
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, "google") {
   constructor(private readonly auth: AuthService) {
-    super({
-      clientID: process.env.GOOGLE_CLIENT_ID ?? "missing",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "missing",
-      callbackURL:
-        process.env.GOOGLE_CALLBACK_URL ??
-        "http://localhost:4000/auth/google/callback",
-      scope: ["email", "profile"],
-    });
+    const config = googleOAuthConfig();
+    if (!config) {
+      // Unreachable via AuthModule, which registers this provider conditionally.
+      throw new Error("GoogleStrategy constructed without OAuth credentials");
+    }
+    super({ ...config, scope: ["email", "profile"] });
   }
 
   async validate(
