@@ -173,6 +173,14 @@ export const StoreDefinitionSchema = z
 
 export type StoreDefinition = z.infer<typeof StoreDefinitionSchema>;
 
+/**
+ * Lifecycle status. Not part of the AI-generated definition — the model has no
+ * business deciding whether a store is live — but it is store domain data, so it
+ * belongs in the contract package where both the API and the web app can use it.
+ */
+export const STORE_STATUSES = ["draft", "published"] as const;
+export type StoreStatus = (typeof STORE_STATUSES)[number];
+
 /** Input a merchant provides to the generator. */
 export const GenerationInputSchema = z.object({
   prompt: z.string().min(8).max(1000),

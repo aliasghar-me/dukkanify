@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import type { StoreDefinition, GenerationStage } from "@dukkanify/core";
-import { generateStoreStream, saveStore } from "@/lib/api";
+import type { StoreDefinition, GenerationStage, StoreStatus } from "@dukkanify/core";
+import { generateStoreStream, saveStore, setStoreStatus } from "@/lib/api";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
 import { useHistory } from "./useHistory";
 import { InlineEditor } from "./InlineEditor";
@@ -28,7 +28,12 @@ export function BuilderClient() {
   const [progress, setProgress] = useState<GenerationStage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedId, setSavedId] = useState<string | undefined>();
+  /** Identity of the persisted store, once saved. `null` while unsaved. */
+  const [saved, setSaved] = useState<{
+    id: string;
+    slug: string;
+    status: StoreStatus;
+  } | null>(null);
 
   // History powers live preview + undo/redo (bonus). Editing setState updates
   // the preview instantly with no page refresh.
@@ -55,19 +60,39 @@ export function BuilderClient() {
   const persist = useCallback(async () => {
     if (!store) return;
     setBusy(true);
+    setError(null);
     try {
-      const result = (await saveStore({
-        storeId: savedId,
-        label: savedId ? "Edited store" : "Initial generation",
+      const result = await saveStore({
+        storeId: saved?.id,
+        label: saved ? "Edited store" : "Initial generation",
         store,
-      })) as { id: string };
-      setSavedId(result.id);
+      });
+      setSaved({ id: result.id, slug: result.slug, status: result.status });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
     } finally {
       setBusy(false);
     }
-  }, [store, savedId]);
+  }, [store, saved]);
+
+  /**
+   * Publishing is a separate call from saving: taking a store live is a decision,
+   * not a side effect of editing it.
+   */
+  const togglePublished = useCallback(async () => {
+    if (!saved) return;
+    const next: StoreStatus = saved.status === "published" ? "draft" : "published";
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await setStoreStatus(saved.id, next);
+      setSaved({ id: result.id, slug: result.slug, status: result.status });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Publish failed");
+    } finally {
+      setBusy(false);
+    }
+  }, [saved]);
 
   return (
     <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[380px_1fr]">
@@ -145,9 +170,45 @@ export function BuilderClient() {
               </Button>
             </div>
             <Button onClick={persist} disabled={busy} variant="success" className="w-full">
-              {savedId ? "Save changes" : "Save store"}
+              {saved ? "Save changes" : "Save store"}
             </Button>
-            {savedId && <p className="text-xs text-sand/60">Saved. Store id: {savedId}</p>}
+
+            {saved && (
+              <div className="space-y-2 rounded-md border border-sand/15 p-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-sand/60">Status</span>
+                  <span
+                    className={
+                      saved.status === "published" ? "text-emerald-300" : "text-sand/70"
+                    }
+                  >
+                    {saved.status}
+                  </span>
+                </div>
+                <Button
+                  onClick={togglePublished}
+                  disabled={busy}
+                  variant={saved.status === "published" ? "outline" : "gold"}
+                  className={
+                    saved.status === "published"
+                      ? "w-full border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+                      : "w-full"
+                  }
+                >
+                  {saved.status === "published" ? "Unpublish" : "Publish store"}
+                </Button>
+                {saved.status === "published" && (
+                  <a
+                    href={`/store/${saved.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block text-center text-xs text-gold underline"
+                  >
+                    View live storefront →
+                  </a>
+                )}
+              </div>
+            )}
           </>
         )}
       </aside>

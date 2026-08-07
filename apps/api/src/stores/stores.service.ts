@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import type { StoreDefinition } from "@dukkanify/core";
+import type { StoreDefinition, StoreStatus } from "@dukkanify/core";
 import { StoresRepository } from "./stores.repository";
 
 @Injectable()
@@ -19,6 +19,12 @@ export class StoresService {
     const store = await this.repo.findByIdForOwner(id, ownerId);
     if (!store) throw new NotFoundException("Store not found");
     return store;
+  }
+
+  /** Slugs of every published store (used for static generation). */
+  async publishedSlugs(): Promise<string[]> {
+    const rows = await this.repo.publishedSlugs();
+    return rows.map((r) => r.slug);
   }
 
   /** Public storefront by slug (published stores only). */
@@ -41,5 +47,16 @@ export class StoresService {
     }
     const id = await this.repo.save(params);
     return this.getOwned(id, params.ownerId);
+  }
+
+  /**
+   * Publish or unpublish. Kept separate from `save` so persisting an edit can
+   * never accidentally take a store live (or off it), and so publishing doesn't
+   * require re-uploading the whole definition.
+   */
+  async setStatus(id: string, ownerId: string, status: StoreStatus) {
+    await this.getOwned(id, ownerId); // 404s for a store the caller doesn't own
+    await this.repo.setStatus(id, status);
+    return this.getOwned(id, ownerId);
   }
 }

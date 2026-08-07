@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
-import { slugify, type StoreDefinition } from "@dukkanify/core";
+import { slugify, type StoreDefinition, type StoreStatus } from "@dukkanify/core";
 import { PrismaService } from "../common/prisma/prisma.service";
 
 /**
@@ -117,6 +117,18 @@ export class StoresRepository {
       });
 
       return store.id;
+    });
+  }
+
+  setStatus(id: string, status: StoreStatus) {
+    return this.prisma.store.update({ where: { id }, data: { status } });
+  }
+
+  /** Published slugs, for Next.js static generation of public storefronts. */
+  publishedSlugs() {
+    return this.prisma.store.findMany({
+      where: { status: "published" },
+      select: { slug: true },
     });
   }
 
