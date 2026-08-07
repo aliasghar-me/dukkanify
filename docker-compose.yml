@@ -8,7 +8,9 @@ services:
       POSTGRES_PASSWORD: dukkanify
       POSTGRES_DB: dukkanify
     ports:
-      - "5432:5432"
+      # Host port is configurable so the container can coexist with another
+      # local Postgres. Keep DATABASE_URL in .env in sync with it.
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - dukkanify_pgdata:/var/lib/postgresql/data
     healthcheck:
