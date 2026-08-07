@@ -2,18 +2,94 @@ import type { GenerationEvent, StoreDefinition, StoreStatus } from "@dukkanify/c
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
-/** Shared fetch that sends the session cookie to the API. */
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`API ${res.status}: ${body}`);
+/**
+ * A failed API call, carrying the server's machine-readable code alongside a
+ * message that is already safe to show a user — the API guarantees its error
+ * envelope never contains a stack trace or an internal identifier.
+ */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    /** Correlation id; worth surfacing so a user can quote it in a bug report. */
+    readonly requestId?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
   }
-  return res.json() as Promise<T>;
+
+  /** Whether trying the same request again could plausibly succeed. */
+  get isRetryable(): boolean {
+    return this.status === 429 || this.status >= 500 || this.code === "network_error";
+  }
+
+  get isUnauthenticated(): boolean {
+    return this.status === 401;
+  }
+}
+
+interface ErrorEnvelope {
+  error?: { code?: string; message?: string; requestId?: string };
+}
+
+/** Human sentences for the failures a generic message would handle badly. */
+const FRIENDLY: Record<string, string> = {
+  rate_limited:
+    "You're generating stores faster than we allow. Wait a minute and try again.",
+  upstream_timeout: "That took too long. Try again — a shorter prompt usually helps.",
+  upstream_unavailable:
+    "The AI service is temporarily unavailable. Please try again in a moment.",
+  network_error: "We couldn't reach the server. Check your connection and try again.",
+  unauthenticated: "Your session has expired. Please sign in again.",
+};
+
+/**
+ * Shared fetch that sends the session cookie to the API and turns every failure
+ * into an `ApiError`. Two things this deliberately does not do: throw a raw
+ * response body at the UI (it may be HTML from a proxy, and it is not written
+ * for a user to read), and let a network failure surface as an unhandled
+ * `TypeError: Failed to fetch`.
+ */
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    });
+  } catch {
+    // Offline, DNS failure, CORS rejection, or the API is not running.
+    throw new ApiError(0, "network_error", FRIENDLY.network_error!);
+  }
+
+  if (!res.ok) {
+    const envelope = await res
+      .json()
+      .then((body) => body as ErrorEnvelope)
+      .catch(() => ({}) as ErrorEnvelope);
+
+    const code = envelope.error?.code ?? codeForStatus(res.status);
+    throw new ApiError(
+      res.status,
+      code,
+      FRIENDLY[code] ?? envelope.error?.message ?? "Something went wrong.",
+      envelope.error?.requestId ?? res.headers.get("x-request-id") ?? undefined,
+    );
+  }
+
+  // 204s and empty bodies are legitimate; don't blow up parsing them.
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+function codeForStatus(status: number): string {
+  if (status === 401) return "unauthenticated";
+  if (status === 403) return "forbidden";
+  if (status === 404) return "not_found";
+  if (status === 429) return "rate_limited";
+  return status >= 500 ? "internal_error" : "request_failed";
 }
 
 export interface AuthUser {

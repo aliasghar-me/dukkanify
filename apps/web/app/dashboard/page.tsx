@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { getMe, listStores, authUrl, type AuthUser, type StoreSummary } from "@/lib/api";
+import {
+  ApiError,
+  getMe,
+  listStores,
+  authUrl,
+  type AuthUser,
+  type StoreSummary,
+} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,23 +23,69 @@ export default function DashboardPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [stores, setStores] = useState<StoreSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failure, setFailure] = useState<ApiError | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const me = await getMe();
-        setUser(me);
-        setStores(await listStores());
-      } catch {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setFailure(null);
+    try {
+      const me = await getMe();
+      setUser(me);
+      setStores(await listStores());
+    } catch (error) {
+      // A 401 is not a failure — it is the signed-out state, and the right
+      // response is the sign-in prompt. Anything else (API down, 500, offline)
+      // is a genuine error, and showing the login screen for it would send the
+      // user round a loop that can never succeed.
+      if (error instanceof ApiError && error.isUnauthenticated) {
         setUser(null);
-      } finally {
-        setLoading(false);
+      } else {
+        setFailure(
+          error instanceof ApiError
+            ? error
+            : new ApiError(0, "internal_error", "Something went wrong."),
+        );
       }
-    })();
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
   if (loading) {
-    return <div className="grid min-h-screen place-items-center text-neutral-500">Loading…</div>;
+    return (
+      <div
+        className="grid min-h-screen place-items-center text-neutral-500"
+        role="status"
+        aria-live="polite"
+      >
+        Loading…
+      </div>
+    );
+  }
+
+  if (failure) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-sand px-6">
+        <div className="max-w-md text-center">
+          <h1 className="text-2xl font-bold text-oud">
+            We couldn&apos;t load your stores
+          </h1>
+          <p className="mt-3 text-neutral-600">{failure.message}</p>
+          {failure.requestId && (
+            <p className="mt-4 font-mono text-xs text-neutral-400">
+              Reference: {failure.requestId}
+            </p>
+          )}
+          <Button onClick={() => void load()} variant="gold" className="mt-8">
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   if (!user) {
@@ -53,7 +106,10 @@ export default function DashboardPage() {
       <header className="border-b bg-white px-6 py-4">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
           <span className="font-bold text-oud">Dukkanify</span>
-          <a href={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"}/auth/logout`} className="text-sm text-neutral-500">
+          <a
+            href={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"}/auth/logout`}
+            className="text-sm text-neutral-500"
+          >
             Log out
           </a>
         </div>
@@ -61,14 +117,18 @@ export default function DashboardPage() {
 
       <main className="mx-auto max-w-5xl px-6 py-12">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold text-oud">Welcome {user.name.split(" ")[0]}</h1>
+          <h1 className="text-3xl font-bold text-oud">
+            Welcome {user.name.split(" ")[0]}
+          </h1>
           <Button asChild variant="gold">
             <Link href="/builder">+ Create Store</Link>
           </Button>
         </div>
 
         <section className="mt-10">
-          <h2 className="mb-4 text-sm uppercase tracking-widest text-neutral-500">Your stores</h2>
+          <h2 className="mb-4 text-sm uppercase tracking-widest text-neutral-500">
+            Your stores
+          </h2>
           {stores.length === 0 ? (
             <div className="rounded-lg border border-dashed p-10 text-center text-neutral-500">
               No stores yet. Click “Create Store” to generate your first one.
