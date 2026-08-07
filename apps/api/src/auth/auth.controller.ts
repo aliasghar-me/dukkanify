@@ -14,12 +14,16 @@ import { GoogleAuthGuard } from "./google-auth.guard";
 import { CurrentUser } from "./current-user.decorator";
 import type { AuthUser } from "./jwt.strategy";
 import { isDevLoginEnabled } from "./auth.config";
-
-const SESSION_COOKIE = "dukkanify_session";
+import { SESSION_COOKIE } from "../common/config/session";
+import { env, sessionCookieOptions } from "../common/config/env";
+import { MetricsService } from "../common/observability/metrics.service";
 
 @Controller("auth")
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly metrics: MetricsService,
+  ) {}
 
   /** Kicks off the Google OAuth flow. */
   @Get("google")
@@ -34,8 +38,8 @@ export class AuthController {
   googleCallback(@Req() req: Request, @Res() res: Response): void {
     const user = req.user as { id: string };
     this.setSessionCookie(res, user.id);
-    const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
-    res.redirect(`${webOrigin}/dashboard`);
+    this.metrics.increment("authentication_success");
+    res.redirect(`${env().WEB_ORIGIN}/dashboard`);
   }
 
   /**
@@ -53,11 +57,10 @@ export class AuthController {
   }
 
   private setSessionCookie(res: Response, userId: string): void {
+    const config = env();
     res.cookie(SESSION_COOKIE, this.auth.signSession(userId), {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      ...sessionCookieOptions(config),
+      maxAge: config.SESSION_TTL_DAYS * 24 * 60 * 60 * 1000,
     });
   }
 
@@ -68,11 +71,18 @@ export class AuthController {
     return user;
   }
 
-  /** Clears the session cookie. */
+  /**
+   * Clears the session cookie.
+   *
+   * `clearCookie` only removes a cookie whose path, domain, sameSite and secure
+   * flags match the ones it was set with — mismatch them and the browser keeps
+   * the cookie and the user stays silently signed in. Both sides derive their
+   * options from `sessionCookieOptions`, so they cannot drift.
+   */
   @Get("logout")
   logout(@Res() res: Response): void {
-    res.clearCookie(SESSION_COOKIE);
-    const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
-    res.redirect(webOrigin);
+    const config = env();
+    res.clearCookie(SESSION_COOKIE, sessionCookieOptions(config));
+    res.redirect(config.WEB_ORIGIN);
   }
 }

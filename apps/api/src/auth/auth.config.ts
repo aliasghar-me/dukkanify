@@ -40,7 +40,5 @@ export function isGoogleOAuthConfigured(): boolean {
  * production, so it cannot ship live by forgetting a single variable.
  */
 export function isDevLoginEnabled(): boolean {
-  return (
-    process.env.NODE_ENV !== "production" && process.env.ENABLE_DEV_LOGIN === "true"
-  );
+  return process.env.NODE_ENV !== "production" && process.env.ENABLE_DEV_LOGIN === "true";
 }

@@ -3,6 +3,8 @@ import { PassportStrategy } from "@nestjs/passport";
 import { Strategy } from "passport-jwt";
 import type { Request } from "express";
 import { PrismaService } from "../common/prisma/prisma.service";
+import { SESSION_COOKIE } from "../common/config/session";
+import { env } from "../common/config/env";
 
 export interface AuthUser {
   id: string;
@@ -13,7 +15,7 @@ export interface AuthUser {
 /** Reads the JWT from an httpOnly cookie (falls back to Bearer header). */
 function extractJwt(req: Request): string | null {
   const cookieToken = (req.cookies as Record<string, string> | undefined)?.[
-    "dukkanify_session"
+    SESSION_COOKIE
   ];
   if (cookieToken) return cookieToken;
   const auth = req.headers.authorization;
@@ -27,7 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: extractJwt,
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET ?? "change-me-in-production",
+      secretOrKey: env().JWT_SECRET,
     });
   }
 

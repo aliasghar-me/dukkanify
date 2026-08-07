@@ -6,6 +6,7 @@ import { AuthService } from "./auth.service";
 import { GoogleStrategy } from "./google.strategy";
 import { JwtStrategy } from "./jwt.strategy";
 import { isGoogleOAuthConfigured } from "./auth.config";
+import { env } from "../common/config/env";
 
 /**
  * The Google strategy is registered only when credentials are present.
@@ -25,16 +26,16 @@ if (!googleConfigured) {
   imports: [
     PassportModule,
     JwtModule.register({
-      secret: process.env.JWT_SECRET ?? "change-me-in-production",
-      signOptions: { expiresIn: "7d" },
+      // Validated at boot: `env()` refuses to start in production with the
+      // placeholder secret or anything shorter than 32 characters.
+      secret: env().JWT_SECRET,
+      signOptions: { expiresIn: `${env().SESSION_TTL_DAYS}d` },
     }),
   ],
   controllers: [AuthController],
-  providers: [
-    AuthService,
-    JwtStrategy,
-    ...(googleConfigured ? [GoogleStrategy] : []),
-  ],
-  exports: [AuthService, JwtStrategy, PassportModule],
+  providers: [AuthService, JwtStrategy, ...(googleConfigured ? [GoogleStrategy] : [])],
+  // JwtModule is exported so the global rate-limit guard can identify the
+  // caller from the session cookie before the route's auth guard has run.
+  exports: [AuthService, JwtStrategy, PassportModule, JwtModule],
 })
 export class AuthModule {}
