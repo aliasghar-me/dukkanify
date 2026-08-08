@@ -42,6 +42,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The schema lives in apps/api, so prisma's root-resolved postinstall
+      # leaves the install-time stub in place. Without this, typecheck fails on
+      # every `prisma.store.*` call for a reason unrelated to the change.
+      - name: Generate Prisma client
+        run: pnpm --filter @dukkanify/api exec prisma generate
+
       # @dukkanify/core resolves through `main: dist/index.js`, not source.
       # Nothing else in the workspace typechecks until it has been built.
       - name: Build the shared contract

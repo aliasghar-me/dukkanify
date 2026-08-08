@@ -1,3 +1,6 @@
+// Must precede every other import: it loads the repo-root .env, and the module
+// graph below reads configuration at import time. See bootstrap-env.ts.
+import "./bootstrap-env";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "@nestjs/common";

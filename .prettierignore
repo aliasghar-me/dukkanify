@@ -3,3 +3,6 @@ dist
 .next
 pnpm-lock.yaml
 apps/api/prisma/migrations
+
+# Machine-local Claude Code settings — untracked, not ours to format.
+.claude/settings.local.json
