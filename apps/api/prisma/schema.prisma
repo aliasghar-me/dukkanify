@@ -56,6 +56,10 @@ model Store {
   updatedAt DateTime @updatedAt
 
   @@index([ownerId])
+  // Serves the dashboard's keyset pagination: the list is ordered by
+  // (updatedAt, id) descending within one owner, so this composite index lets
+  // Postgres seek straight to the cursor instead of sorting the owner's rows.
+  @@index([ownerId, updatedAt, id])
   @@map("stores")
 }
 
