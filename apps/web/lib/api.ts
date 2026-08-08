@@ -1,6 +1,5 @@
 import type { GenerationEvent, StoreDefinition, StoreStatus } from "@dukkanify/core";
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+import { API_BASE_URL as API } from "./env";
 
 /**
  * A failed API call, carrying the server's machine-readable code alongside a
@@ -98,7 +97,8 @@ export interface AuthUser {
   name: string;
 }
 
-export const authUrl = `${API}/auth/google`;
+// Re-exported so callers have a single import for "how do I talk to the API".
+export { authUrl, logoutUrl } from "./env";
 
 export function getMe(): Promise<AuthUser> {
   return api<AuthUser>("/auth/me");

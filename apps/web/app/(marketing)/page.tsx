@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+import { authUrl } from "@/lib/env";
 
 /**
  * High-converting landing page. Server component (no client JS) with an
@@ -37,7 +36,7 @@ export default function LandingPage() {
         </p>
         <div className="mt-10 flex justify-center gap-4">
           <Button asChild variant="gold" size="lg">
-            <a href={`${API}/auth/google`}>Continue with Google</a>
+            <a href={authUrl}>Continue with Google</a>
           </Button>
           <Button
             asChild

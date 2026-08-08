@@ -147,22 +147,22 @@ System and user prompts are separated ([`apps/api/src/ai/prompt/prompt.service.t
 
 ## API documentation
 
-| Method | Path                    | Auth | Purpose                                    |
-| ------ | ----------------------- | ---- | ------------------------------------------ |
-| `GET`  | `/auth/google`          | –    | Start Google OAuth                         |
-| `GET`  | `/auth/google/callback` | –    | Mint session cookie, redirect to dashboard |
-| `GET`  | `/auth/me`              | ✅   | Current user                               |
-| `POST` | `/generate`             | ✅   | Generate a validated `StoreDefinition`     |
-| `POST` | `/generate/stream`      | ✅   | Same, streamed as SSE milestones           |
-| `GET`  | `/store`                | ✅   | List the caller's stores                   |
-| `POST` | `/store`                | ✅   | Persist a store (+ version snapshot)       |
-| `GET`  | `/store/:id`            | ✅   | Fetch an owned store                       |
-| `PATCH` | `/store/:id/status`    | ✅   | Publish or unpublish                       |
-| `GET`  | `/store/:id/versions`   | ✅   | Version history (newest first)             |
-| `POST` | `/store/:id/versions/:version/restore` | ✅ | Restore a version by appending a new one |
-| `GET`  | `/store/public/slugs`   | –    | Published slugs, for static generation     |
-| `GET`  | `/store/public/:slug`   | –    | Public published storefront                |
-| `GET`  | `/health`               | –    | Liveness/readiness probe                   |
+| Method  | Path                                   | Auth | Purpose                                    |
+| ------- | -------------------------------------- | ---- | ------------------------------------------ |
+| `GET`   | `/auth/google`                         | –    | Start Google OAuth                         |
+| `GET`   | `/auth/google/callback`                | –    | Mint session cookie, redirect to dashboard |
+| `GET`   | `/auth/me`                             | ✅   | Current user                               |
+| `POST`  | `/generate`                            | ✅   | Generate a validated `StoreDefinition`     |
+| `POST`  | `/generate/stream`                     | ✅   | Same, streamed as SSE milestones           |
+| `GET`   | `/store`                               | ✅   | List the caller's stores                   |
+| `POST`  | `/store`                               | ✅   | Persist a store (+ version snapshot)       |
+| `GET`   | `/store/:id`                           | ✅   | Fetch an owned store                       |
+| `PATCH` | `/store/:id/status`                    | ✅   | Publish or unpublish                       |
+| `GET`   | `/store/:id/versions`                  | ✅   | Version history (newest first)             |
+| `POST`  | `/store/:id/versions/:version/restore` | ✅   | Restore a version by appending a new one   |
+| `GET`   | `/store/public/slugs`                  | –    | Published slugs, for static generation     |
+| `GET`   | `/store/public/:slug`                  | –    | Public published storefront                |
+| `GET`   | `/health`                              | –    | Liveness/readiness probe                   |
 
 ## Local development
 
@@ -212,11 +212,11 @@ variable.
 
 ### Choosing an AI vendor
 
-| `AI_PROVIDER` | Needs a key | Behaviour |
-|---|---|---|
-| `mock` (default) | no | Deterministic store through the identical validation and persistence path. Offline, free, and rejected in production. |
-| `anthropic` | `ANTHROPIC_API_KEY` | Claude via the official SDK, adaptive thinking. |
-| `openai` | `OPENAI_API_KEY` | GPT via the official SDK, JSON mode. |
+| `AI_PROVIDER`    | Needs a key         | Behaviour                                                                                                             |
+| ---------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `mock` (default) | no                  | Deterministic store through the identical validation and persistence path. Offline, free, and rejected in production. |
+| `anthropic`      | `ANTHROPIC_API_KEY` | Claude via the official SDK, adaptive thinking.                                                                       |
+| `openai`         | `OPENAI_API_KEY`    | GPT via the official SDK, JSON mode.                                                                                  |
 
 Set `AI_FALLBACK_PROVIDER` to a second vendor to run them as a chain: the
 fallback is tried only when the primary is unreachable, times out, or
@@ -247,7 +247,7 @@ malformed model output — missing products, negative prices, locale/direction
 mismatch, unknown section types, injection payloads in generated copy. The API
 tests cover the failure paths that a demo usually leaves untested: a repair pass
 that still fails, a provider outage, a store fetched by the wrong owner, and a
-fallback chain that must *not* fail over on bad content.
+fallback chain that must _not_ fail over on bad content.
 
 ## AI development workflow
 

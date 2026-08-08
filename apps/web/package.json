@@ -5,6 +5,7 @@
   "description": "Dukkanify Next.js 15 frontend \u2014 landing, dashboard, AI builder, and the deterministic storefront renderer.",
   "scripts": {
     "dev": "next dev -p 3000",
+    "prebuild": "pnpm --filter @dukkanify/core build",
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit"

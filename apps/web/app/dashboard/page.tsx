@@ -7,6 +7,7 @@ import {
   getMe,
   listStores,
   authUrl,
+  logoutUrl,
   type AuthUser,
   type StoreSummary,
 } from "@/lib/api";
@@ -106,10 +107,7 @@ export default function DashboardPage() {
       <header className="border-b bg-white px-6 py-4">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
           <span className="font-bold text-oud">Dukkanify</span>
-          <a
-            href={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"}/auth/logout`}
-            className="text-sm text-neutral-500"
-          >
+          <a href={logoutUrl} className="text-sm text-neutral-500">
             Log out
           </a>
         </div>
