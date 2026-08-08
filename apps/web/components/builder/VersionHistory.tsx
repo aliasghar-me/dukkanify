@@ -1,14 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { StoreDefinition } from "@dukkanify/core";
 import {
   listStoreVersions,
   restoreStoreVersion,
+  type SavedStore,
   type StoreVersionSummary,
 } from "@/lib/api";
 import { revalidateStorefront } from "@/app/builder/actions";
-import { toStoreDefinition } from "@/lib/mapStore";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -28,7 +27,7 @@ export function VersionHistory({
 }: {
   storeId: string;
   refreshKey: number;
-  onRestored: (store: StoreDefinition) => void;
+  onRestored: (store: SavedStore) => void;
 }) {
   const [versions, setVersions] = useState<StoreVersionSummary[]>([]);
   const [busy, setBusy] = useState(false);
@@ -52,7 +51,10 @@ export function VersionHistory({
     setError(null);
     try {
       const restored = await restoreStoreVersion(storeId, version);
-      onRestored(toStoreDefinition(restored));
+      // The whole persisted store, not just its definition: a restore mints a
+      // new version, so the parent's concurrency token and section ids are both
+      // stale and it needs the fresh ones.
+      onRestored(restored);
       if (restored.status === "published") await revalidateStorefront(restored.slug);
       await load();
     } catch (err) {

@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
-import type { StoreDefinition, GenerationStage, StoreStatus } from "@dukkanify/core";
-import { generateStoreStream, getStore, saveStore, setStoreStatus } from "@/lib/api";
-import { revalidateStorefront } from "@/app/builder/actions";
-import { toStoreDefinition } from "@/lib/mapStore";
+import { useState } from "react";
+import type { GenerationStage } from "@dukkanify/core";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
-import { useHistory } from "./useHistory";
+import { useStoreBuilder } from "./useStoreBuilder";
 import { InlineEditor } from "./InlineEditor";
 import { VersionHistory } from "./VersionHistory";
+import { ConflictPrompt } from "./panels/ConflictPrompt";
+import { LiveChangeNotice } from "./panels/LiveChangeNotice";
+import { PublishPanel } from "./panels/PublishPanel";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -25,139 +25,23 @@ const STAGE_LABELS: Partial<Record<GenerationStage, string>> = {
 const EXAMPLE =
   "Create a luxury perfume store for UAE customers. Use an Emirati-inspired premium aesthetic. Include Oud, Perfume, Bukhoor and Gifts. Use AED pricing.";
 
+/**
+ * The builder screen: prompt, editor and live preview.
+ *
+ * Presentation only — every piece of behaviour lives in `useStoreBuilder`, so
+ * what remains here reads as the layout it is. The preview and the public
+ * storefront share one `StoreRenderer`, which is why "live" needs no special
+ * machinery: an edit produces a new definition and the same renderer draws it.
+ */
 export function BuilderClient({ storeId }: { storeId?: string }) {
   const [prompt, setPrompt] = useState(EXAMPLE);
-  const [locale, setLocale] = useState<"en-AE" | "ar-AE">("en-AE");
-  const [progress, setProgress] = useState<GenerationStage[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  /** Bumped whenever a save writes a new version, so history reloads. */
-  const [savedAt, setSavedAt] = useState(0);
-  /** Which page the preview is showing. Undefined means the home page. */
-  const [pageSlug, setPageSlug] = useState<string | undefined>();
-  /** Identity of the persisted store, once saved. `null` while unsaved. */
-  const [saved, setSaved] = useState<{
-    id: string;
-    slug: string;
-    status: StoreStatus;
-  } | null>(null);
-
-  // History powers live preview + undo/redo (bonus). Editing setState updates
-  // the preview instantly with no page refresh.
-  const {
-    state: store,
-    set: setStore,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
-    reset,
-  } = useHistory<StoreDefinition | null>(null);
-
-  /**
-   * Reopen an existing store for editing. The API returns relational rows, so
-   * they are mapped back through the same `toStoreDefinition` the public
-   * storefront uses — the builder and the storefront never diverge on how a
-   * persisted store becomes a StoreDefinition.
-   *
-   * `reset` rather than `set`: this is the start of a new editing timeline, so
-   * undo must not walk back into the previous store's history.
-   */
-  useEffect(() => {
-    if (!storeId) return;
-    let cancelled = false;
-
-    (async () => {
-      setBusy(true);
-      setError(null);
-      try {
-        const store = await getStore(storeId);
-        if (cancelled) return;
-        reset(toStoreDefinition(store));
-        setSaved({ id: store.id, slug: store.slug, status: store.status });
-        setLocale(store.locale);
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not load that store");
-        }
-      } finally {
-        if (!cancelled) setBusy(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [storeId, reset]);
-
-  const generate = useCallback(async () => {
-    setBusy(true);
-    setError(null);
-    setProgress([]);
-    try {
-      await generateStoreStream({ prompt, locale, currency: "AED" }, (e) => {
-        setProgress((p) => [...p, e.stage]);
-        if (e.stage === "generation_completed" && e.store) {
-          reset(e.store);
-          // A fresh store: show its home page, not the previous store's About.
-          setPageSlug(undefined);
-        }
-        if (e.stage === "generation_failed") setError(e.error ?? "Generation failed");
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Generation failed");
-    } finally {
-      setBusy(false);
-    }
-  }, [prompt, locale, reset]);
-
-  const persist = useCallback(async () => {
-    if (!store) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await saveStore({
-        storeId: saved?.id,
-        label: saved ? "Edited store" : "Initial generation",
-        store,
-      });
-      setSaved({ id: result.id, slug: result.slug, status: result.status });
-      setSavedAt((n) => n + 1);
-      // Only a live store has a cached public page to invalidate.
-      if (result.status === "published") await revalidateStorefront(result.slug);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Save failed");
-    } finally {
-      setBusy(false);
-    }
-  }, [store, saved]);
-
-  /**
-   * Publishing is a separate call from saving: taking a store live is a decision,
-   * not a side effect of editing it.
-   */
-  const togglePublished = useCallback(async () => {
-    if (!saved) return;
-    const next: StoreStatus = saved.status === "published" ? "draft" : "published";
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await setStoreStatus(saved.id, next);
-      setSaved({ id: result.id, slug: result.slug, status: result.status });
-      // Both directions: unpublishing must evict the cached page too, or a store
-      // the merchant just took down keeps serving to anyone who asks for it.
-      await revalidateStorefront(result.slug);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Publish failed");
-    } finally {
-      setBusy(false);
-    }
-  }, [saved]);
+  const builder = useStoreBuilder(storeId);
+  const { store, saved, busy } = builder;
 
   return (
-    <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[380px_1fr]">
+    <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,380px)_1fr]">
       {/* ── Control panel ─────────────────────────────────────────── */}
-      <aside className="space-y-6 border-r bg-oud p-6 text-sand">
+      <aside className="space-y-6 border-b bg-oud p-4 text-sand sm:p-6 lg:border-b-0 lg:border-r">
         <div>
           <h1 className="text-xl font-bold text-gold">Dukkanify Builder</h1>
           <p className="mt-1 text-sm text-sand/70">
@@ -178,10 +62,10 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
               <Button
                 key={l}
                 size="sm"
-                variant={locale === l ? "gold" : "outline"}
-                onClick={() => setLocale(l)}
+                variant={builder.locale === l ? "gold" : "outline"}
+                onClick={() => builder.setLocale(l)}
                 className={
-                  locale === l
+                  builder.locale === l
                     ? ""
                     : "border-sand/20 bg-transparent text-sand/70 hover:bg-sand/10 hover:text-sand"
                 }
@@ -191,7 +75,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
             ))}
           </div>
           <Button
-            onClick={generate}
+            onClick={() => void builder.generate(prompt)}
             disabled={busy || prompt.trim().length < 8}
             variant="gold"
             className="w-full"
@@ -200,9 +84,9 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
           </Button>
         </div>
 
-        {progress.length > 0 && (
-          <ul className="space-y-1 text-sm">
-            {progress.map((s, i) => (
+        {builder.progress.length > 0 && (
+          <ul className="space-y-1 text-sm" aria-live="polite">
+            {builder.progress.map((s, i) => (
               <li key={i} className="text-sand/80">
                 {STAGE_LABELS[s] ? `✓ ${STAGE_LABELS[s]}` : s}
               </li>
@@ -210,33 +94,46 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
           </ul>
         )}
 
-        {error && (
-          <p className="rounded bg-red-500/20 p-2 text-sm text-red-200">{error}</p>
+        {builder.error && (
+          <p role="alert" className="rounded bg-red-500/20 p-2 text-sm text-red-200">
+            {builder.error}
+          </p>
         )}
 
         {store && (
           <>
-            <InlineEditor store={store} onChange={setStore} pageSlug={pageSlug} />
+            <InlineEditor
+              store={store}
+              onChange={builder.edit}
+              pageSlug={builder.pageSlug}
+              regeneration={{
+                busyIndex: builder.rewriting,
+                unavailableReason: builder.rewriteUnavailableReason,
+                onRegenerate: (index) => void builder.rewriteSection(index),
+              }}
+            />
+
             <div className="flex gap-2">
               <Button
-                onClick={undo}
-                disabled={!canUndo}
+                onClick={builder.undo}
+                disabled={!builder.canUndo}
                 variant="outline"
                 className="flex-1 border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
               >
                 Undo
               </Button>
               <Button
-                onClick={redo}
-                disabled={!canRedo}
+                onClick={builder.redo}
+                disabled={!builder.canRedo}
                 variant="outline"
                 className="flex-1 border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
               >
                 Redo
               </Button>
             </div>
+
             <Button
-              onClick={persist}
+              onClick={() => void builder.persist()}
               disabled={busy}
               variant="success"
               className="w-full"
@@ -244,53 +141,37 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
               {saved ? "Save changes" : "Save store"}
             </Button>
 
+            {builder.changedElsewhere && !builder.conflict && (
+              <LiveChangeNotice
+                busy={busy}
+                hasLocalEdits={builder.dirty}
+                onReload={() => void builder.reloadLatest()}
+              />
+            )}
+
+            {builder.conflict && (
+              <ConflictPrompt
+                message={builder.conflict}
+                busy={busy}
+                onReload={() => void builder.reloadLatest()}
+                onOverwrite={() => void builder.persist(true)}
+              />
+            )}
+
             {saved && (
-              <div className="space-y-2 rounded-md border border-sand/15 p-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-sand/60">Status</span>
-                  <span
-                    className={
-                      saved.status === "published" ? "text-emerald-300" : "text-sand/70"
-                    }
-                  >
-                    {saved.status}
-                  </span>
-                </div>
-                <Button
-                  onClick={togglePublished}
-                  disabled={busy}
-                  variant={saved.status === "published" ? "outline" : "gold"}
-                  className={
-                    saved.status === "published"
-                      ? "w-full border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
-                      : "w-full"
-                  }
-                >
-                  {saved.status === "published" ? "Unpublish" : "Publish store"}
-                </Button>
-                {saved.status === "published" && (
-                  <a
-                    href={`/store/${saved.slug}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block text-center text-xs text-gold underline"
-                  >
-                    View live storefront →
-                  </a>
-                )}
-              </div>
+              <PublishPanel
+                status={saved.status}
+                slug={saved.slug}
+                busy={busy}
+                onToggle={() => void builder.togglePublished()}
+              />
             )}
 
             {saved && (
               <VersionHistory
                 storeId={saved.id}
-                refreshKey={savedAt}
-                // A restore appends a new version, so it starts a fresh editing
-                // timeline — `reset`, not `set`.
-                onRestored={(restored) => {
-                  reset(restored);
-                  setSavedAt((n) => n + 1);
-                }}
+                refreshKey={builder.savedAt}
+                onRestored={builder.restored}
               />
             )}
           </>
@@ -302,14 +183,14 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
         {store ? (
           <StoreRenderer
             store={store}
-            pageSlug={pageSlug}
+            pageSlug={builder.pageSlug}
             // No linkBase: an unsaved store has no public URL, so the nav
             // switches pages in memory instead of navigating away and losing
             // unsaved edits.
-            onNavigate={setPageSlug}
+            onNavigate={builder.setPageSlug}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-neutral-400">
+          <div className="flex h-full min-h-[40vh] items-center justify-center p-8 text-center text-neutral-400">
             Your generated storefront will appear here.
           </div>
         )}

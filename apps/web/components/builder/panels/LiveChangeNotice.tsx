@@ -1,0 +1,47 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+
+/**
+ * Someone else changed this store while it is open here.
+ *
+ * Shown rather than applied. Pulling the change in automatically would discard
+ * whatever is being typed in this tab — so this is the same choice the 409
+ * conflict offers, only offered *before* more work is done on a stale base
+ * rather than after.
+ *
+ * Hidden while a conflict prompt is up: that prompt is the more urgent version
+ * of the same news, and two banners saying it would be noise.
+ */
+export function LiveChangeNotice({
+  busy,
+  hasLocalEdits,
+  onReload,
+}: {
+  busy: boolean;
+  hasLocalEdits: boolean;
+  onReload: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="space-y-2 rounded-md border border-sky-400/40 bg-sky-400/10 p-3"
+    >
+      <p className="text-sm text-sky-100">This store was just updated somewhere else.</p>
+      <p className="text-xs text-sky-100/70">
+        {hasLocalEdits
+          ? "Loading it will discard your unsaved edits. Saving instead will ask you which version to keep."
+          : "You have no unsaved edits, so loading it is safe."}
+      </p>
+      <Button
+        onClick={onReload}
+        disabled={busy}
+        size="sm"
+        variant="outline"
+        className="w-full border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+      >
+        Load the latest version
+      </Button>
+    </div>
+  );
+}

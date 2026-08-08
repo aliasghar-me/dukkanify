@@ -26,6 +26,15 @@ export class ApiError extends Error {
   get isUnauthenticated(): boolean {
     return this.status === 401;
   }
+
+  /**
+   * A write refused because the resource moved on underneath us. Distinct from
+   * a retryable failure: repeating the same request unchanged will fail again,
+   * so the UI has to offer the user a choice rather than a retry button.
+   */
+  get isConflict(): boolean {
+    return this.status === 409;
+  }
 }
 
 interface ErrorEnvelope {
@@ -152,24 +161,110 @@ export interface SavedStore extends StoreSummary {
     type: StoreDefinition["pages"][number]["type"];
     title: string;
     slug: string;
-    sections: Array<{ content: StoreDefinition["pages"][number]["sections"][number] }>;
+    sections: Array<{
+      /**
+       * Persistence identity, which the StoreDefinition deliberately does not
+       * carry. Needed only to address a single section for regeneration — and
+       * not stable across saves, since `save` replaces child rows wholesale.
+       */
+      id: string;
+      content: StoreDefinition["pages"][number]["sections"][number];
+    }>;
   }>;
 }
 
-export function listStores(): Promise<StoreSummary[]> {
-  return api<StoreSummary[]>("/store");
+/** One page of stores. `nextCursor` is null on the last page. */
+export interface StorePage {
+  items: StoreSummary[];
+  nextCursor: string | null;
+}
+
+/**
+ * Fetch a page of the caller's stores. The cursor is opaque — pass back exactly
+ * what the previous page returned; never construct one.
+ */
+export function listStores(cursor?: string): Promise<StorePage> {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return api<StorePage>(`/store${query}`);
 }
 
 export function getStore(id: string): Promise<SavedStore> {
   return api<SavedStore>(`/store/${id}`);
 }
 
+/**
+ * Persist a store.
+ *
+ * `expectedUpdatedAt` is the `updatedAt` this client last saw. Sending it makes
+ * the write conditional: the API answers 409 rather than overwriting an edit
+ * made in another tab since. Omitting it means "overwrite whatever is there",
+ * which is the deliberate escape hatch after the user is shown the conflict.
+ */
 export function saveStore(body: {
   storeId?: string;
   label: string;
   store: StoreDefinition;
+  expectedUpdatedAt?: string;
 }): Promise<SavedStore> {
   return api<SavedStore>("/store", { method: "POST", body: JSON.stringify(body) });
+}
+
+/**
+ * Ask the AI to rewrite one section, in place.
+ *
+ * Operates on the persisted section, not the in-memory definition — the caller
+ * must have no unsaved edits, or they will be silently left behind.
+ */
+export function regenerateSection(
+  storeId: string,
+  sectionId: string,
+  instruction?: string,
+): Promise<SavedStore> {
+  return api<SavedStore>(`/store/${storeId}/sections/${sectionId}/regenerate`, {
+    method: "POST",
+    body: JSON.stringify(instruction ? { instruction } : {}),
+  });
+}
+
+export interface StoreEvent {
+  kind: "store_updated" | "store_status_changed";
+  storeId: string;
+  /**
+   * The store's `updatedAt` after the write. A client compares it with the
+   * concurrency token it holds to tell someone else's change from the echo of
+   * its own save.
+   */
+  updatedAt: string;
+}
+
+/**
+ * Subscribe to another client's changes to this store.
+ *
+ * `EventSource` rather than a `fetch` stream because it reconnects on its own
+ * and sends the session cookie with `withCredentials`. Returns a teardown; the
+ * caller must invoke it, or the browser will keep the connection — and keep
+ * reopening it — after the component is gone.
+ *
+ * The event carries no store data by design, so `onEvent` should re-fetch.
+ */
+export function subscribeToStore(
+  storeId: string,
+  onEvent: (event: StoreEvent) => void,
+): () => void {
+  const source = new EventSource(`${API}/store/${storeId}/events`, {
+    withCredentials: true,
+  });
+
+  source.onmessage = (message: MessageEvent<string>) => {
+    try {
+      onEvent(JSON.parse(message.data) as StoreEvent);
+    } catch {
+      // A malformed frame is not worth tearing the stream down for; the next
+      // real event will still arrive.
+    }
+  };
+
+  return () => source.close();
 }
 
 /** Publish or unpublish. Deliberately separate from saving content. */
