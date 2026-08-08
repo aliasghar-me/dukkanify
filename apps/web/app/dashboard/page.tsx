@@ -26,6 +26,10 @@ import { Badge } from "@/components/ui/badge";
 export default function DashboardPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [stores, setStores] = useState<StoreSummary[]>([]);
+  /** Cursor for the next page, or null once the list is exhausted. */
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<ApiError | null>(null);
   /** Which sign-in methods this deployment can complete. Null until known. */
@@ -37,7 +41,9 @@ export default function DashboardPage() {
     try {
       const me = await getMe();
       setUser(me);
-      setStores(await listStores());
+      const page = await listStores();
+      setStores(page.items);
+      setNextCursor(page.nextCursor);
     } catch (error) {
       // A 401 is not a failure — it is the signed-out state, and the right
       // response is the sign-in prompt. Anything else (API down, 500, offline)
@@ -60,6 +66,28 @@ export default function DashboardPage() {
       setLoading(false);
     }
   }, []);
+
+  /**
+   * Append the next page. A failure here shows inline rather than through
+   * `failure`, which replaces the whole screen — losing the stores already on
+   * it because page two timed out would be a worse outcome than a retry link.
+   */
+  const loadMore = useCallback(async () => {
+    if (!nextCursor) return;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const page = await listStores(nextCursor);
+      setStores((current) => [...current, ...page.items]);
+      setNextCursor(page.nextCursor);
+    } catch (error) {
+      setMoreError(
+        error instanceof ApiError ? error.message : "Could not load more stores.",
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [nextCursor]);
 
   useEffect(() => {
     void load();
@@ -102,7 +130,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-sand">
-      <header className="border-b bg-white px-6 py-4">
+      <header className="border-b bg-white px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
           <span className="font-bold text-oud">Dukkanify</span>
           <a href={logoutUrl} className="text-sm text-neutral-500">
@@ -111,9 +139,10 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-12">
-        <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold text-oud">
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
+        {/* A long first name and the CTA do not share a 320px line. */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold text-oud sm:text-3xl">
             Welcome {user.name.split(" ")[0]}
           </h1>
           <Button asChild variant="gold">
@@ -136,12 +165,16 @@ export default function DashboardPage() {
                   {/* `relative` bounds the stretched link below to this card. */}
                   <Card className="relative transition hover:shadow-md">
                     <CardContent className="p-5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-3">
                         {/* The whole card is the edit target. `absolute inset-0`
                             stretches the link over the card so the click area is
                             the card, while the anchor text stays the store name
-                            for screen readers and the status bar. */}
-                        <span className="font-semibold text-oud">
+                            for screen readers and the status bar.
+
+                            `min-w-0` lets the name truncate instead of pushing
+                            the status badge off the card on a narrow screen —
+                            a flex item's default min-width is its content. */}
+                        <span className="min-w-0 truncate font-semibold text-oud">
                           <Link
                             href={`/builder?storeId=${encodeURIComponent(s.id)}`}
                             className="after:absolute after:inset-0 hover:underline"
@@ -149,9 +182,11 @@ export default function DashboardPage() {
                             {s.name}
                           </Link>
                         </span>
-                        <Badge>{s.status}</Badge>
+                        <Badge className="shrink-0">{s.status}</Badge>
                       </div>
-                      <p className="mt-1 text-sm text-muted-foreground">/{s.slug}</p>
+                      <p className="mt-1 truncate text-sm text-muted-foreground">
+                        /{s.slug}
+                      </p>
                       <div className="mt-2 flex items-center justify-between">
                         <p className="text-xs text-muted-foreground">
                           Updated {new Date(s.updatedAt).toLocaleDateString()}
@@ -171,6 +206,24 @@ export default function DashboardPage() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {nextCursor && (
+            <div className="mt-6 text-center">
+              <Button
+                onClick={() => void loadMore()}
+                disabled={loadingMore}
+                variant="outline"
+              >
+                {loadingMore ? "Loading…" : "Load more"}
+              </Button>
+            </div>
+          )}
+
+          {moreError && (
+            <p className="mt-4 text-center text-sm text-red-600" role="alert">
+              {moreError}
+            </p>
           )}
         </section>
       </main>
