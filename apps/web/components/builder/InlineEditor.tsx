@@ -9,7 +9,10 @@ import {
   toMajor,
   toMinor,
 } from "@dukkanify/core";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { countOccurrences, renameThroughout } from "./renameStore";
 
 /**
  * The inline editor.
@@ -40,6 +43,18 @@ export function InlineEditor({
 }) {
   const home = store.pages.find((p) => p.type === "home") ?? store.pages[0];
   const page = pageSlug ? (store.pages.find((p) => p.slug === pageSlug) ?? home) : home;
+
+  /**
+   * The name as it was when the field was last focused.
+   *
+   * Renaming the store updates the header and footer immediately, but the model
+   * also baked the old name into product names and page copy at generation
+   * time. Those are separate fields, so they cannot follow automatically —
+   * this remembers what to search for so the rename can be offered explicitly.
+   */
+  const [nameBefore, setNameBefore] = useState(store.name);
+  const staleMentions =
+    nameBefore !== store.name ? countOccurrences(store, nameBefore) : 0;
 
   /** Replaces one section on one page, leaving every other page untouched. */
   function updateSection(
@@ -76,8 +91,37 @@ export function InlineEditor({
         <Field
           label="Store name"
           value={store.name}
+          onFocus={() => setNameBefore(store.name)}
           onChange={(name) => onChange({ ...store, name }, "store.name")}
         />
+
+        {staleMentions > 0 && (
+          <div className="rounded-md border border-gold/30 bg-gold/10 p-2">
+            <p className="text-xs text-sand/80">
+              {staleMentions} {staleMentions === 1 ? "place" : "places"} still
+              {" mention "}
+              <span className="font-medium">{nameBefore}</span> — product names and page
+              copy keep the name they were generated with.
+            </p>
+            <Button
+              size="sm"
+              variant="gold"
+              className="mt-2 h-7 text-xs"
+              onClick={() => {
+                const { store: renamed } = renameThroughout(
+                  store,
+                  nameBefore,
+                  store.name,
+                );
+                // No coalesce key: one deliberate action, one undo step.
+                onChange(renamed);
+                setNameBefore(store.name);
+              }}
+            >
+              Rename them to {store.name}
+            </Button>
+          </div>
+        )}
         <Field
           label="Description"
           value={store.description}
@@ -409,12 +453,14 @@ function Field({
   label,
   value,
   onChange,
+  onFocus,
   multiline = false,
   rows = 2,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  onFocus?: () => void;
   multiline?: boolean;
   rows?: number;
 }) {
@@ -427,12 +473,14 @@ function Field({
         <textarea
           value={value}
           rows={rows}
+          onFocus={onFocus}
           onChange={(e) => onChange(e.target.value)}
           className={`${className} rounded-md border px-3 py-2 text-sm`}
         />
       ) : (
         <Input
           value={value}
+          onFocus={onFocus}
           onChange={(e) => onChange(e.target.value)}
           className={`${className} h-9`}
         />
