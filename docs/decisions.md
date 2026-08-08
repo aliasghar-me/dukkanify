@@ -45,3 +45,29 @@
 
 **Decision:** SSE emits coarse stages (`theme_generated`, …), not partial JSON.
 **Why:** the client renders the storefront from the final validated object; showing half-parsed JSON would be meaningless and unsafe.
+
+## 10. Publishing is a separate action from saving
+
+**Decision:** `PATCH /store/:id/status`, not a `status` field on the save payload.
+**Why:** persisting an edit must never change whether a store is live, and taking a store live must never require re-uploading the whole definition. Collapsing the two makes "save" a loaded gun — one careless client change and a draft goes public.
+
+## 11. Restore appends a version; it never rewinds
+
+**Decision:** restoring v1 over v2 writes v3 containing v1's content.
+**Why:** the state being restored _over_ stays recoverable. A destructive restore turns undo into a one-way door — the one operation where users most expect to be able to change their mind.
+**Consequence:** snapshots are re-validated on read. That only fails if the schema tightened after the snapshot was written, which is exactly when restoring blindly would reintroduce data the current rules reject.
+
+## 12. Failover on availability, never on content
+
+**Decision:** `FallbackProvider` moves to the next vendor for timeouts, rate limits and outages, and rethrows immediately when a model answers with unusable content.
+**Why:** bad content is not a vendor problem — the pipeline already has one repair pass for it. Failing over there would bill every vendor in the chain for a prompt unlikely to succeed anywhere, turning one user's bad request into an N-vendor cost multiplier.
+
+## 13. Arabic fonts are enforced in normalisation, not the schema
+
+**Decision:** an `ar-AE` store is coerced to Cairo/Tajawal after validation.
+**Why:** the schema _cannot_ express it. `direction` and `locale` are overwritten during normalisation — the merchant chooses them, not the model — so at validation time the model's font choice and the final locale have not met yet. Left unenforced, a Latin-only face on an Arabic store renders with no glyphs and the browser silently substitutes one nobody chose.
+
+## 14. Writes go through Server Actions; generation does not
+
+**Decision:** save, publish and restore are Server Actions; generation stays a client fetch.
+**Why:** only server-side code can call `revalidateTag`, and the published storefront is cached under `store:<slug>`. Generation streams SSE, which a Server Action cannot do — so it stays where streaming works. The split follows a capability, not a fashion.

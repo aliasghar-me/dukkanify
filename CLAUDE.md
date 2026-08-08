@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 pnpm install
 pnpm db:up                              # Postgres 16 via docker compose (POSTGRES_PORT, default 5432)
 cp .env.example .env                    # set AI_PROVIDER=mock to run with no API key
-pnpm prisma:generate && pnpm prisma:migrate
+pnpm prisma:generate && pnpm prisma:deploy   # or prisma:migrate to author a new one
 pnpm --filter @dukkanify/core build     # REQUIRED before running either app (see below)
 pnpm dev                                # web :3000 + api :4000 in parallel
 ```
@@ -23,7 +23,7 @@ Other scripts: `pnpm dev:web` / `pnpm dev:api`, `pnpm build`, `pnpm lint`, `pnpm
 ### Tests
 
 ```bash
-pnpm test                                                # everything (56 core + 77 API)
+pnpm test                                                # everything (56 core + 89 API)
 pnpm --filter @dukkanify/core test                       # the contract tests
 pnpm --filter @dukkanify/api test                        # pipeline, isolation, errors, config
 pnpm --filter @dukkanify/core exec vitest run -t "rejects negative"   # single test by name
@@ -216,8 +216,24 @@ Kept current deliberately — `docs/qa-checklist.md` §12 is the authoritative, 
 - Concurrent edits from two tabs are last-write-wins, and the UI does not say so.
 - Section-level regeneration is unimplemented — the builder only does full regenerates, though the
   schema supports patching a single section.
-- `StoreVersion` snapshots are written but nothing reads them back (no restore/history UI).
-- `.env.example` lists `OPENAI_*` and `GEMINI_*`; only `anthropic` and `mock` are implemented.
+- Realtime multi-client updates are not implemented; a second open tab will not see another's edits.
+- Gemini is not implemented. `anthropic`, `openai` and `mock` are, and `AI_FALLBACK_PROVIDER`
+  chains two of them.
+
+## Traps worth knowing
+
+- **`pnpm test` builds the contract first.** The API's tests import `@dukkanify/core` through its
+  compiled `dist/`, so a bare `vitest` run in `apps/api` fails with "Failed to resolve entry for
+  package" whenever `dist/` is missing or stale. Build core, or use the root script.
+- **A `loading.tsx` changes HTTP status codes.** It wraps its segment in Suspense, so the response
+  streams and the status is committed before the page body runs — a later `notFound()` can no
+  longer set 404. Keep loading boundaries off segments that call `notFound()`; there is one on
+  `app/dashboard/` for that reason, and deliberately none at the app root.
+- **Never invalidate a cache tag from a client component.** `revalidateTag` is server-only, so the
+  storefront's `store:<slug>` tag is invalidated from `app/builder/actions.ts`. A write added
+  elsewhere will silently leave published pages stale for up to five minutes.
+- **Publishing is not part of saving.** `PATCH /store/:id/status` is the only thing that changes
+  `status`; `save` deliberately preserves it.
 
 ## Reference docs
 

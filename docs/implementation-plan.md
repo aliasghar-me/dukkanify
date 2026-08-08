@@ -1,5 +1,11 @@
 # Dukkanify AI Store Builder — Implementation Plan
 
+> **Status: complete.** This plan was written from an audit of the repository
+> against the assessment brief, and every phase in it has shipped. It is kept as
+> a record of what was found and why the work was sequenced this way — the
+> current state of the system is described in [`../README.md`](../README.md),
+> [`architecture.md`](architecture.md) and [`decisions.md`](decisions.md).
+
 Phased plan to take the current repo to full compliance with the assessment spec and maximise the
 100-point rubric. Each phase is independently shippable and ends with its own commits.
 
