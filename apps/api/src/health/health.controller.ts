@@ -1,7 +1,8 @@
-import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
+import { Controller, Get, Header, ServiceUnavailableException } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
 import { PrismaService } from "../common/prisma/prisma.service";
 import { MetricsService } from "../common/observability/metrics.service";
+import { renderPrometheus } from "../common/observability/prometheus";
 import { env } from "../common/config/env";
 
 /**
@@ -48,5 +49,18 @@ export class HealthController {
   @Get("metrics")
   metricsSnapshot() {
     return this.metrics.snapshot();
+  }
+
+  /**
+   * The same numbers in Prometheus' text exposition format, for a scraper.
+   *
+   * Separate from the JSON above rather than replacing it: the JSON is what a
+   * human curls during a demo, and the exposition format is what a machine
+   * parses. Neither is a good substitute for the other.
+   */
+  @Get("metrics/prometheus")
+  @Header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+  prometheusMetrics(): string {
+    return renderPrometheus(this.metrics.snapshot());
   }
 }

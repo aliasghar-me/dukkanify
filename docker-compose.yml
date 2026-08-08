@@ -19,5 +19,21 @@ services:
       timeout: 5s
       retries: 5
 
+  # Shared rate-limit counters. Optional for local development — leave
+  # REDIS_URL unset and the limiter keeps its counters in process, which is
+  # correct for one instance. Start this when you want to exercise the same
+  # storage production uses.
+  redis:
+    image: redis:7-alpine
+    container_name: dukkanify-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
 volumes:
   dukkanify_pgdata:
