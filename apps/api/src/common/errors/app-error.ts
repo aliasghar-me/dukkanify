@@ -15,6 +15,7 @@ export type AppErrorKind =
   | "not_found"
   | "conflict"
   | "rate_limited"
+  | "upstream_rate_limited"
   | "ai_invalid_output"
   | "upstream_unavailable"
   | "upstream_timeout";
@@ -27,6 +28,9 @@ export const APP_ERROR_STATUS: Record<AppErrorKind, number> = {
   not_found: 404,
   conflict: 409,
   rate_limited: 429,
+  // Also 429 — the caller should still back off — but a distinct code so the
+  // client can say "the AI service is busy" rather than "you are too fast".
+  upstream_rate_limited: 429,
   // The request was well-formed and authorised; the model's answer was not
   // usable. 422 says "we understood you, the upstream content was unprocessable"
   // — which is exactly the situation, and is retryable by the client.

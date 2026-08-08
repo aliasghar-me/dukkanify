@@ -43,11 +43,21 @@ export class AiTimeoutError extends AppError {
   }
 }
 
-/** The provider rate-limited us (its quota, not the caller's). */
+/**
+ * The provider rate-limited us — its quota, not the caller's.
+ *
+ * Deliberately a different kind from `rate_limited`, which the throttler raises
+ * when a merchant exceeds their own budget. Both are 429, but conflating them
+ * tells a merchant on their first generation of the day that they are going too
+ * fast; they wait a minute and hit the same wall, because the limit was never
+ * theirs. Distinct kinds also keep the two apart in logs and metrics.
+ */
 export class AiRateLimitedError extends AppError {
   constructor(provider: string, retryAfterSeconds?: number) {
-    super("rate_limited", "The AI service is busy right now. Please try again shortly.", {
-      context: { provider, retryAfterSeconds },
-    });
+    super(
+      "upstream_rate_limited",
+      "The AI service is busy right now. Please try again shortly.",
+      { context: { provider, retryAfterSeconds } },
+    );
   }
 }

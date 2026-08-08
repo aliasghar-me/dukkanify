@@ -31,13 +31,16 @@ export class LoggingMiddleware implements NestMiddleware {
 
     res.once("finish", () => {
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-      const route = routeOf(request);
-      this.metrics.observe(`http ${req.method} ${route}`, durationMs);
+      const template = routeTemplate(request);
+      // Two different labels on purpose — see the note on `routeTemplate`.
+      // The metric key must have bounded cardinality; the log line should still
+      // say which path was actually requested.
+      this.metrics.observe(`http ${req.method} ${template ?? UNMATCHED}`, durationMs);
       this.logger.log(
         JSON.stringify({
           requestId: request.requestId,
           method: req.method,
-          route,
+          route: template ?? loggablePath(request),
           status: res.statusCode,
           durationMs: Math.round(durationMs),
         }),
@@ -48,12 +51,35 @@ export class LoggingMiddleware implements NestMiddleware {
   }
 }
 
-function routeOf(req: RequestWithId): string {
+/** The single metric bucket every unrouted request shares. */
+const UNMATCHED = "unmatched";
+
+/**
+ * The matched route *template* (`/store/:id`), or null when nothing matched —
+ * a 404, or a request that died in a guard before routing metadata was attached.
+ *
+ * Null is not filled in with the request path, because the caller uses this as a
+ * metric key and `MetricsService` caps samples per key but never the number of
+ * keys. Echoing raw URLs would let any scanner probing `/wp-admin`, `/.env` and
+ * random UUIDs grow that map until the process OOMs, and inflate the
+ * deliberately unauthenticated `/health/metrics` body with every path it tried.
+ */
+function routeTemplate(req: RequestWithId): string | null {
   const route = (req as unknown as { route?: { path?: string } }).route?.path;
   if (typeof route === "string" && route.length > 0) {
     return `${req.baseUrl ?? ""}${route}` || route;
   }
-  // No matched route (a 404, or the request died in a guard before routing
-  // metadata was attached) — fall back to the path without its query string.
-  return req.originalUrl.split("?")[0] ?? req.originalUrl;
+  return null;
+}
+
+/**
+ * The requested path for the log line only — never for a metric key.
+ *
+ * Losing the path entirely would make 404s undiagnosable ("something 404'd" is
+ * not an incident report), so it is kept here, minus the query string and
+ * truncated, since an attacker controls its length and it ends up in log output.
+ */
+function loggablePath(req: RequestWithId): string {
+  const path = req.originalUrl.split("?")[0] ?? req.originalUrl;
+  return path.length > 120 ? `${path.slice(0, 120)}…` : path;
 }

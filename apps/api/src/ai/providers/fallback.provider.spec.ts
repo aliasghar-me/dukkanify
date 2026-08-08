@@ -88,6 +88,13 @@ describe("FallbackProvider", () => {
     expect(fallback.complete).not.toHaveBeenCalled();
   });
 
+  it("reports a vendor limit as the vendor's, not the caller's", () => {
+    // Sharing `rate_limited` with the request throttler tells a merchant on
+    // their first generation of the day that they are going too fast.
+    expect(new AiRateLimitedError("anthropic", 30).kind).toBe("upstream_rate_limited");
+    expect(new AiRateLimitedError("anthropic", 30).status).toBe(429);
+  });
+
   it("refuses to be constructed empty", () => {
     expect(() => new FallbackProvider([])).toThrow(/at least one provider/);
   });
