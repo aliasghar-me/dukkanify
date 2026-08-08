@@ -48,6 +48,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
+    # gitleaks-action enumerates the PR's commits through the API when the event
+    # is a pull_request, so it needs read access to them. The workflow-level
+    # grant is `contents: read` only, which was enough for every push-triggered
+    # run and produced a 403 the first time a PR opened — a hard failure of the
+    # job that is supposed to be the last line of defence against a committed
+    # credential. Scoped to this job rather than widened at the top, so
+    # commitlint keeps the narrower grant it actually needs.
+    permissions:
+      contents: read
+      pull-requests: read
+
     steps:
       - uses: actions/checkout@v4
         with:

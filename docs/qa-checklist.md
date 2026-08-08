@@ -295,7 +295,7 @@ The sequenced plan for closing these is [`next-phases.md`](next-phases.md).
 | Build                             | Must pass | ✅ `pnpm build`                           |
 | TypeScript                        | Must pass | ✅ `pnpm typecheck`                       |
 | Lint & format                     | Must pass | ✅ `pnpm lint`, `pnpm format:check`       |
-| Tests                             | Must pass | ✅ 237 tests (56 core + 147 API + 34 web) |
+| Tests                             | Must pass | ✅ 244 tests (56 core + 152 API + 36 web) |
 | Authentication                    | Must pass | 🟢                                        |
 | Authorization / user isolation    | Must pass | ✅                                        |
 | AI generation & schema validation | Must pass | ✅                                        |

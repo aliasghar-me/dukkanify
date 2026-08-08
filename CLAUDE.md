@@ -23,7 +23,7 @@ Other scripts: `pnpm dev:web` / `pnpm dev:api`, `pnpm build`, `pnpm lint`, `pnpm
 ### Tests
 
 ```bash
-pnpm test                                                # everything (56 core + 147 API + 34 web)
+pnpm test                                                # everything (56 core + 152 API + 36 web)
 pnpm --filter @dukkanify/core test                       # the contract tests
 pnpm --filter @dukkanify/api test                        # pipeline, isolation, errors, config
 pnpm --filter @dukkanify/web test                        # mapper, history stack, API error contract
