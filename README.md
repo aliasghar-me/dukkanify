@@ -39,9 +39,11 @@ Prompt ─▶ AI structured generation ─▶ Validated StoreDefinition ─▶ P
 
 Dukkanify is a multi-tenant AI commerce platform: users sign in with Google, describe a store in natural language (English **or** Arabic), and the system produces a fully rendered storefront they can edit inline and publish.
 
-**Implemented (required):** landing page · Google auth · dashboard (“Welcome Abdullah” + Create Store) · AI prompt interface · full generation pipeline (theme, hero, categories, 8 products, About/Contact) · instant live preview (no refresh) · inline editor · PostgreSQL persistence · REST endpoints (`POST /ai/generate`, `POST /store`, `GET /store`) · Prisma schema for Users/Stores/Pages/Sections/Products · clean modular architecture.
+**Implemented (required):** landing page · Google auth · dashboard (“Welcome Abdullah” + Create Store) · AI prompt interface · full generation pipeline (theme, hero, categories, 8 products, About/Contact) · instant live preview (no refresh) · inline editor · PostgreSQL persistence · REST endpoints (`POST /generate`, `POST /store`, `GET /store`) · Prisma schema for Users/Stores/Pages/Sections/Products · clean modular architecture.
 
-**Implemented (bonus):** streaming generation (SSE) · undo/redo · version history (snapshot table) · Arabic/RTL generation.
+**Implemented (bonus):** streaming generation (SSE) · undo/redo · version history with restore · Arabic/RTL storefronts · multi-vendor AI with a fallback chain.
+
+**Not implemented:** Next.js Server Actions and realtime multi-client updates. Both are listed as bonuses in the brief; they are named here rather than implied, because an unclaimed gap is cheaper than an overstated one.
 
 ## The core architectural decision
 
@@ -81,28 +83,29 @@ dukkanify/
 │   │   │   ├── (marketing)/     # landing page
 │   │   │   ├── dashboard/       # authenticated workspace
 │   │   │   ├── builder/         # AI prompt + live preview + inline editor
-│   │   │   └── store/[slug]/    # public storefront
+│   │   │   └── store/[slug]/    # public storefront (+ [page]/ for About/Contact)
 │   │   ├── components/
 │   │   │   ├── ui/              # shadcn/ui primitives (button, input, card…)
-│   │   │   ├── storefront/      # StoreRenderer + section registry
-│   │   │   └── builder/         # BuilderClient, InlineEditor, useHistory
+│   │   │   ├── storefront/      # StoreRenderer + section registry + fonts
+│   │   │   └── builder/         # BuilderClient, InlineEditor, VersionHistory, useHistory
 │   │   └── lib/                 # API client, relational→StoreDefinition mapper
 │   └── api/                     # NestJS
 │       └── src/
 │           ├── auth/            # Google OAuth + JWT session + guard
 │           ├── ai/              # provider abstraction, prompt, generation pipeline
 │           ├── stores/          # controller / service / repository / dto
-│           └── common/prisma/   # PrismaService (global module)
+│           ├── health/          # liveness + readiness probes
+│           ├── common/          # config, errors, observability, throttling, prisma
+│           └── ../prisma/       # schema.prisma, migrations, seed
 ├── packages/
 │   └── core/                    # THE CONTRACT: Zod schema, types, cultural system, money
-├── prisma/schema.prisma         # Users, Stores, Pages, Sections, Products, StoreVersion
 ├── docs/                        # architecture.md, ai-workflow.md, decisions.md
 └── docker-compose.yml           # PostgreSQL 16
 ```
 
 ## Database schema
 
-Relational models — **not** one giant JSON blob — with JSONB reserved for genuinely polymorphic section config (still schema-validated before write). See [`prisma/schema.prisma`](prisma/schema.prisma).
+Relational models — **not** one giant JSON blob — with JSONB reserved for genuinely polymorphic section config (still schema-validated before write). See [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma).
 
 ```
 User ─┬─< Store ─┬─< Page ─< Section        (Section.content = validated JSONB)
@@ -124,7 +127,7 @@ prompt ─▶ AiProvider.complete() ─▶ extract JSON ─▶ Zod parse
 
 - **Provider abstraction** — `AiProvider` interface with `AnthropicProvider` and a deterministic `MockProvider` (no API key, used for offline dev / CI / demos). Swapping OpenAI/Gemini is a provider change, not an architecture change.
 - **Adaptive thinking** — the model calibrates reasoning depth per request.
-- **Streaming** — `POST /ai/generate/stream` emits SSE milestones (`theme_generated`, `products_generated`, …) that drive the builder's progress checklist.
+- **Streaming** — `POST /generate/stream` emits SSE milestones (`theme_generated`, `products_generated`, …) that drive the builder's progress checklist.
 
 ## Prompt engineering
 
@@ -154,7 +157,12 @@ System and user prompts are separated ([`apps/api/src/ai/prompt/prompt.service.t
 | `GET`  | `/store`                | ✅   | List the caller's stores                   |
 | `POST` | `/store`                | ✅   | Persist a store (+ version snapshot)       |
 | `GET`  | `/store/:id`            | ✅   | Fetch an owned store                       |
+| `PATCH` | `/store/:id/status`    | ✅   | Publish or unpublish                       |
+| `GET`  | `/store/:id/versions`   | ✅   | Version history (newest first)             |
+| `POST` | `/store/:id/versions/:version/restore` | ✅ | Restore a version by appending a new one |
+| `GET`  | `/store/public/slugs`   | –    | Published slugs, for static generation     |
 | `GET`  | `/store/public/:slug`   | –    | Public published storefront                |
+| `GET`  | `/health`               | –    | Liveness/readiness probe                   |
 
 ## Local development
 
@@ -165,23 +173,55 @@ corepack enable
 # 1. Install
 pnpm install
 
-# 2. Start Postgres
-pnpm db:up
+# 2. Configure env
+cp .env.example .env      # runs with AI_PROVIDER=mock and no API key
+#    Set ENABLE_DEV_LOGIN=true to sign in without Google credentials.
+#    If port 5432 is taken, set POSTGRES_PORT and match DATABASE_URL to it.
 
-# 3. Configure env
-cp .env.example .env      # set AI_PROVIDER=mock to run with no API key
+# 3. Start Postgres
+pnpm db:up
 
 # 4. Prisma
 pnpm prisma:generate
-pnpm prisma:migrate       # creates the schema
-pnpm prisma:seed          # optional demo user
+pnpm prisma:deploy        # apply the committed migrations
+pnpm prisma:seed          # demo user, for dev login
 
 # 5. Build the shared contract, then run both apps
 pnpm --filter @dukkanify/core build
 pnpm dev                  # web on :3000, api on :4000
 ```
 
-> With `AI_PROVIDER=mock` the whole flow works offline and spends no tokens — the mock returns a valid `StoreDefinition` through the identical validation + persistence path. Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` for real generation.
+> **Build the contract first.** `@dukkanify/core` resolves through its compiled
+> `dist/`, so both apps fail to resolve imports until it is built. Run
+> `pnpm --filter @dukkanify/core dev` alongside `pnpm dev` when editing it.
+
+### Signing in
+
+Google OAuth is optional. With the keys unset the API still boots and
+`/auth/google` returns a 503 explaining what to configure. For a full local run
+without Google credentials, set `ENABLE_DEV_LOGIN=true` and sign in as the
+seeded demo user:
+
+```bash
+curl -X POST localhost:4000/auth/dev-login -c cookies.txt
+```
+
+That route is double-gated — it requires the flag **and** a non-production
+`NODE_ENV` — and 404s when off, so it cannot ship live by forgetting one
+variable.
+
+### Choosing an AI vendor
+
+| `AI_PROVIDER` | Needs a key | Behaviour |
+|---|---|---|
+| `mock` (default) | no | Deterministic store through the identical validation and persistence path. Offline, free, and rejected in production. |
+| `anthropic` | `ANTHROPIC_API_KEY` | Claude via the official SDK, adaptive thinking. |
+| `openai` | `OPENAI_API_KEY` | GPT via the official SDK, JSON mode. |
+
+Set `AI_FALLBACK_PROVIDER` to a second vendor to run them as a chain: the
+fallback is tried only when the primary is unreachable, times out, or
+rate-limits — never when a model simply answers badly, which the pipeline's own
+repair pass handles.
 
 ## Environment variables
 
@@ -190,10 +230,24 @@ See [`.env.example`](.env.example). Key ones: `DATABASE_URL`, `JWT_SECRET`, `GOO
 ## Testing
 
 ```bash
-pnpm --filter @dukkanify/core test    # contract tests (the reliability core)
+pnpm test                              # everything (builds the contract first)
+pnpm --filter @dukkanify/core test     # the contract tests
+pnpm --filter @dukkanify/api test      # pipeline, stores, config, errors
+pnpm verify                            # what CI runs: lint, format, types, tests
 ```
 
-The contract tests prove the schema rejects malformed AI output — missing products, negative prices, locale/direction mismatch, unknown section types. This is where correctness is enforced, so it's where the tests are.
+To run a single test by name:
+
+```bash
+pnpm --filter @dukkanify/core exec vitest run -t "rejects negative"
+```
+
+The contract tests are the reliability core: they prove the schema rejects
+malformed model output — missing products, negative prices, locale/direction
+mismatch, unknown section types, injection payloads in generated copy. The API
+tests cover the failure paths that a demo usually leaves untested: a repair pass
+that still fails, a provider outage, a store fetched by the wrong owner, and a
+fallback chain that must *not* fail over on bad content.
 
 ## AI development workflow
 
