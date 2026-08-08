@@ -1,14 +1,20 @@
 import { Injectable } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { parseStoreDefinition } from "@dukkanify/core";
-import type { StoreDefinition, StoreStatus } from "@dukkanify/core";
+import type { SectionDef, StoreDefinition, StoreStatus } from "@dukkanify/core";
 import { StoresRepository } from "./stores.repository";
+import { AiGenerationService } from "../ai/ai-generation.service";
+import { toStoreDefinition } from "./store-mapper";
+import { StoreEventsService, type StoreEventKind } from "./store-events.service";
 import {
   PublishedStoreNotFoundError,
+  SectionNotFoundError,
   StoreNotFoundError,
   StoreVersionInvalidError,
   StoreVersionNotFoundError,
 } from "./stores.errors";
 import { MetricsService } from "../common/observability/metrics.service";
+import { decodeStoreCursor } from "./store-cursor";
 
 /**
  * Store use cases. Holds the ownership rules and nothing about HTTP or SQL:
@@ -19,10 +25,32 @@ export class StoresService {
   constructor(
     private readonly repo: StoresRepository,
     private readonly metrics: MetricsService,
+    private readonly ai: AiGenerationService,
+    private readonly events: StoreEventsService,
   ) {}
 
-  list(ownerId: string) {
-    return this.repo.listForOwner(ownerId);
+  /**
+   * Tell any open client that this store moved, and to what version. Never
+   * carries store data — see StoreEventsService for why.
+   */
+  private announce(kind: StoreEventKind, store: { id: string; updatedAt: Date }): void {
+    this.events.publish({
+      kind,
+      storeId: store.id,
+      updatedAt: store.updatedAt.toISOString(),
+    });
+  }
+
+  /**
+   * One page of the caller's stores. `cursor` is decoded here rather than in the
+   * repository so an unparseable token fails as a domain error (→ 400) before
+   * any query runs.
+   */
+  async list(ownerId: string, page: { limit: number; cursor?: string }) {
+    return this.repo.listForOwner(ownerId, {
+      limit: page.limit,
+      cursor: page.cursor ? decodeStoreCursor(page.cursor) : undefined,
+    });
   }
 
   /**
@@ -52,6 +80,8 @@ export class StoresService {
     storeId?: string;
     label: string;
     def: StoreDefinition;
+    /** ISO-8601 `updatedAt` the client last saw; see StoreStaleError. */
+    expectedUpdatedAt?: string;
   }) {
     // Updating an existing store requires ownership. Answering "not found"
     // rather than "forbidden" keeps id enumeration from confirming which
@@ -63,9 +93,76 @@ export class StoresService {
       }
     }
 
-    const id = await this.repo.save(params);
+    const id = await this.repo.save({
+      ownerId: params.ownerId,
+      storeId: params.storeId,
+      label: params.label,
+      def: params.def,
+      expectedUpdatedAt: params.expectedUpdatedAt
+        ? new Date(params.expectedUpdatedAt)
+        : undefined,
+    });
     this.metrics.increment(params.storeId ? "store_saved" : "store_created");
-    return this.getOwned(id, params.ownerId);
+    const saved = await this.getOwned(id, params.ownerId);
+    this.announce("store_updated", saved);
+    return saved;
+  }
+
+  /**
+   * Regenerate one section in place.
+   *
+   * The builder could always re-run a whole generation; that throws away every
+   * edit the merchant has made and costs a full store's worth of tokens to
+   * change one headline. This path re-prompts for a single section, validates
+   * it against that variant of the contract, and writes it as an ordinary
+   * version — so it is undoable exactly like any other edit.
+   */
+  async regenerateSection(params: {
+    storeId: string;
+    ownerId: string;
+    sectionId: string;
+    instruction?: string;
+  }) {
+    const store = await this.getOwned(params.storeId, params.ownerId);
+
+    const location = locateSection(store, params.sectionId);
+    if (!location) {
+      throw new SectionNotFoundError(params.storeId, params.sectionId);
+    }
+
+    // Validated on the way out of the database: a store whose rows no longer
+    // satisfy the contract cannot produce a restorable snapshot, and finding
+    // that out *before* spending tokens is the cheap order to do it in.
+    const definition = toStoreDefinition(store, params.storeId);
+    const page = definition.pages[location.pageIndex];
+    const current = page?.sections[location.sectionIndex];
+    if (!page || !current) {
+      throw new SectionNotFoundError(params.storeId, params.sectionId);
+    }
+
+    const section = await this.ai.regenerateSection({
+      current,
+      storeName: definition.name,
+      storeDescription: definition.description,
+      locale: definition.locale,
+      currency: definition.currency,
+      instruction: params.instruction,
+    });
+
+    await this.repo.replaceSection({
+      sectionId: params.sectionId,
+      content: section as unknown as Prisma.InputJsonValue,
+      storeId: params.storeId,
+      label: `Regenerated ${section.type} section`,
+      snapshot: withSection(definition, location, section),
+    });
+
+    // Counted in AiGenerationService, where the started/completed/failed triad
+    // lives for both generation paths — counting it again here would make the
+    // dashboard's success rate depend on which layer you asked.
+    const updated = await this.getOwned(params.storeId, params.ownerId);
+    this.announce("store_updated", updated);
+    return updated;
   }
 
   /** Version history for a store the caller owns, newest first. */
@@ -116,6 +213,52 @@ export class StoresService {
     await this.getOwned(id, ownerId); // 404s for a store the caller doesn't own
     await this.repo.setStatus(id, status);
     if (status === "published") this.metrics.increment("store_published");
-    return this.getOwned(id, ownerId);
+    const updated = await this.getOwned(id, ownerId);
+    this.announce("store_status_changed", updated);
+    return updated;
   }
+}
+
+interface SectionLocation {
+  pageIndex: number;
+  sectionIndex: number;
+}
+
+/**
+ * Find a section's position by database id.
+ *
+ * Position, not identity, is what the definition is addressed by — the
+ * definition has no ids in it, because ids are a persistence concern the
+ * contract deliberately does not carry.
+ */
+function locateSection(
+  store: { pages: Array<{ sections: Array<{ id: string }> }> },
+  sectionId: string,
+): SectionLocation | null {
+  for (const [pageIndex, page] of store.pages.entries()) {
+    const sectionIndex = page.sections.findIndex((s) => s.id === sectionId);
+    if (sectionIndex !== -1) return { pageIndex, sectionIndex };
+  }
+  return null;
+}
+
+/** Immutable replacement of one section, for the version snapshot. */
+function withSection(
+  definition: StoreDefinition,
+  at: SectionLocation,
+  section: SectionDef,
+): StoreDefinition {
+  return {
+    ...definition,
+    pages: definition.pages.map((page, pi) =>
+      pi !== at.pageIndex
+        ? page
+        : {
+            ...page,
+            sections: page.sections.map((s, si) =>
+              si === at.sectionIndex ? section : s,
+            ),
+          },
+    ),
+  };
 }

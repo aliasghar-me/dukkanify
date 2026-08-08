@@ -4,9 +4,11 @@ import {
   parseStoreDefinition,
   defaultCulturalContext,
   slugify,
+  SectionSchema,
   type GenerationInput,
   type StoreDefinition,
   type GenerationEvent,
+  type SectionDef,
 } from "@dukkanify/core";
 import { AI_PROVIDER, type AiProvider } from "./providers/ai-provider.interface";
 import { PromptService } from "./prompt/prompt.service";
@@ -124,6 +126,90 @@ export class AiGenerationService {
         );
       }
     }
+  }
+
+  /**
+   * Regenerate a single section, under the same one-repair bound as a full
+   * generation. Returns a validated section of the *same* type — see
+   * `AiSectionTypeChangedError` for why that is enforced rather than trusted.
+   */
+  async regenerateSection(params: {
+    current: SectionDef;
+    storeName: string;
+    storeDescription: string;
+    locale: StoreDefinition["locale"];
+    currency: StoreDefinition["currency"];
+    instruction?: string;
+  }): Promise<SectionDef> {
+    const startedAt = Date.now();
+    this.metrics.increment("section_regeneration_started");
+
+    const ctx = defaultCulturalContext({
+      locale: params.locale,
+      currency: params.currency,
+    });
+    const system = this.prompts.buildSectionSystemPrompt({
+      ctx,
+      storeName: params.storeName,
+      storeDescription: params.storeDescription,
+      sectionType: params.current.type,
+    });
+    const user = this.prompts.buildSectionUserPrompt({
+      current: params.current,
+      instruction: params.instruction,
+    });
+
+    try {
+      let raw = await this.provider.complete({ system, user, json: true });
+      let parsed = this.parseSection(raw, params.current.type);
+
+      if (!parsed.ok) {
+        this.logger.warn(`Section regeneration failed validation: ${parsed.issues}`);
+        raw = await this.provider.complete({
+          system,
+          user: this.prompts.buildRepairPrompt(raw, parsed.issues),
+          json: true,
+        });
+        parsed = this.parseSection(raw, params.current.type);
+      }
+
+      if (!parsed.ok) throw new AiInvalidOutputError(parsed.issues, 2);
+
+      this.metrics.increment("section_regeneration_completed");
+      this.metrics.observe("ai section regeneration", Date.now() - startedAt);
+      return parsed.section;
+    } catch (error) {
+      this.metrics.increment("section_regeneration_failed");
+      throw error;
+    }
+  }
+
+  private parseSection(
+    raw: string,
+    expectedType: SectionDef["type"],
+  ): { ok: true; section: SectionDef } | { ok: false; issues: string } {
+    const json = this.extractJson(raw);
+    if (json === null) return { ok: false, issues: "no JSON object found in output" };
+
+    const result = SectionSchema.safeParse(json);
+    if (!result.success) {
+      const issues = result.error.issues
+        .map((i) => `${i.path.join(".") || "<root>"}: ${i.message}`)
+        .join("; ");
+      return { ok: false, issues };
+    }
+
+    // A valid section of the wrong type is still wrong: it would swap the
+    // renderer and the editor out from under a client that asked for new copy.
+    // Reported as a validation issue so the one repair attempt can fix it.
+    if (result.data.type !== expectedType) {
+      return {
+        ok: false,
+        issues: `type: expected "${expectedType}", received "${result.data.type}"`,
+      };
+    }
+
+    return { ok: true, section: result.data };
   }
 
   /** Extract a JSON object from the model text (tolerates stray fences/prose). */

@@ -11,6 +11,16 @@ import { StoreDefinitionSchema } from "@dukkanify/core";
 export const SaveStoreSchema = z.object({
   storeId: z.string().optional(),
   label: z.string().min(1).max(80).default("Update"),
+  /**
+   * The `updatedAt` the client last saw, as an ISO-8601 string.
+   *
+   * Optional so a first save (and a restore, which has no client state to be
+   * stale against) still works. When present it is a precondition: the write is
+   * refused with a 409 if the stored row has moved on, which is what stops two
+   * open tabs from silently overwriting each other. Omitting it on an update is
+   * an explicit "overwrite whatever is there".
+   */
+  expectedUpdatedAt: z.string().datetime().optional(),
   store: StoreDefinitionSchema,
 });
 
