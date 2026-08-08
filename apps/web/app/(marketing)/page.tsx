@@ -77,9 +77,13 @@ export default function LandingPage() {
           style={{ animationDelay: "120ms" }}
         >
           “{PROMPT.en}”
-          <span aria-hidden="true" className="caret ms-1 text-gold">
-            ▌
-          </span>
+          {/* A rule, not a glyph. `▌` at display size renders as a solid block
+              the width of a character and reads as a broken font rather than a
+              cursor — caught by looking at it. */}
+          <span
+            aria-hidden="true"
+            className="caret ms-2 inline-block h-[0.8em] w-[3px] translate-y-[0.05em] bg-gold align-baseline"
+          />
         </p>
 
         {/* The axis. The page turns around here, and so does the reading. */}
@@ -89,13 +93,20 @@ export default function LandingPage() {
           aria-hidden="true"
         />
 
+        {/* Body Arabic, not Kufi. Reem Kufi at display size renders as a wide,
+            low-contrast band that reads as ornament — precisely the decorative
+            motif this identity is supposed to avoid. The point of the mirror is
+            that it is the *same sentence*, so it is set to be read: same weight
+            class as the English, one step down in size and brightness. The
+            guillemets are gone because they orphaned onto their own line at
+            375px. */}
         <p
           lang="ar"
           dir="rtl"
-          className="rise text-end font-kufi text-[1.75rem] leading-[1.5] text-pistachio sm:text-4xl lg:text-5xl"
+          className="rise text-end text-[1.5rem] leading-[1.7] text-sand/85 sm:text-3xl lg:text-4xl"
           style={{ animationDelay: "820ms" }}
         >
-          «{PROMPT.ar}»
+          {PROMPT.ar}
         </p>
 
         <div

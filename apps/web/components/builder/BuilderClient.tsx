@@ -26,6 +26,32 @@ const EXAMPLE =
   "Create a luxury perfume store for UAE customers. Use an Emirati-inspired premium aesthetic. Include Oud, Perfume, Bukhoor and Gifts. Use AED pricing.";
 
 /**
+ * Starting points, in the merchant's own vocabulary.
+ *
+ * A bare textarea asks someone to invent the shape of a good prompt before they
+ * have seen one work. These are the categories this market actually sells, and
+ * pressing one fills the box so the next click is Generate.
+ */
+const SUGGESTIONS = [
+  [
+    "Abaya atelier",
+    "A modern abaya house in Abu Dhabi with a refined, minimal identity.",
+  ],
+  [
+    "Specialty coffee",
+    "A specialty coffee roaster in Dubai with a warm, crafted identity.",
+  ],
+  [
+    "Premium dates",
+    "A premium Emirati dates and gifting brand with an elegant identity.",
+  ],
+  [
+    "Arabic skincare",
+    "An Arabic botanical skincare brand with a calm, natural identity.",
+  ],
+] as const;
+
+/**
  * The builder screen: prompt, editor and live preview.
  *
  * Presentation only — every piece of behaviour lives in `useStoreBuilder`, so
@@ -63,17 +89,20 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
             rows={5}
             className="border-pistachio/25 bg-sand/10 text-sand placeholder:text-sand/40"
           />
-          <div className="flex gap-2 text-sm">
+          {/* Saffron belongs to Generate alone. A selected toggle painted the
+              same colour makes two things compete to be the thing you press. */}
+          <div className="flex gap-2 text-sm" role="group" aria-label="Store language">
             {(["en-AE", "ar-AE"] as const).map((l) => (
               <Button
                 key={l}
                 size="sm"
-                variant={builder.locale === l ? "gold" : "outline"}
+                variant="outline"
+                aria-pressed={builder.locale === l}
                 onClick={() => builder.setLocale(l)}
                 className={
                   builder.locale === l
-                    ? ""
-                    : "border-pistachio/25 bg-transparent text-sand/70 hover:bg-sand/10 hover:text-sand"
+                    ? "border-pistachio bg-pistachio/15 text-sand"
+                    : "border-pistachio/25 bg-transparent text-sand/60 hover:bg-sand/10 hover:text-sand"
                 }
               >
                 {l === "en-AE" ? "English" : "العربية"}
@@ -88,6 +117,26 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
           >
             {busy ? "Generating…" : "Generate store"}
           </Button>
+
+          {!store && (
+            <div className="pt-2">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70">
+                Or start from
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {SUGGESTIONS.map(([label, text]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setPrompt(text)}
+                    className="rounded border border-pistachio/25 px-2.5 py-1 text-xs text-sand/75 transition-colors hover:border-pistachio/50 hover:bg-sand/10 hover:text-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {builder.progress.length > 0 && (
@@ -202,8 +251,22 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
             onNavigate={builder.setPageSlug}
           />
         ) : (
-          <div className="flex h-full min-h-[40vh] items-center justify-center p-8 text-center font-mono text-sm text-pistachio/60">
-            Your storefront appears here.
+          /* The empty state names what is about to arrive, so the pane reads as
+             a stage waiting for a store rather than a region that failed to
+             load. */
+          <div className="flex h-full min-h-[60vh] flex-col items-center justify-center gap-6 p-8 text-center">
+            <p className="max-w-sm font-display text-xl text-sand/80">
+              Your storefront appears here, the moment it is generated.
+            </p>
+            <ul className="flex flex-wrap justify-center gap-x-3 gap-y-2 font-mono text-[11px] uppercase tracking-[0.18em] text-pistachio/70">
+              {["Theme", "Hero", "Categories", "8 products", "About", "Contact"].map(
+                (part) => (
+                  <li key={part} className="rounded border border-pistachio/20 px-2 py-1">
+                    {part}
+                  </li>
+                ),
+              )}
+            </ul>
           </div>
         )}
       </main>
