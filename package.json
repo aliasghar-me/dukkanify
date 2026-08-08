@@ -2,7 +2,7 @@
   "name": "dukkanify",
   "version": "0.1.0",
   "private": true,
-  "description": "Dukkanify AI Store Builder — turn a natural-language prompt into a validated, editable Arabic-first storefront.",
+  "description": "Dukkanify AI Store Builder \u2014 turn a natural-language prompt into a validated, editable Arabic-first storefront.",
   "packageManager": "pnpm@9.12.0",
   "engines": {
     "node": ">=20.0.0"
@@ -17,7 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm --recursive typecheck",
-    "test": "pnpm --recursive test",
+    "test": "pnpm --filter @dukkanify/core build && pnpm --recursive test",
     "test:coverage": "pnpm --recursive test:coverage",
     "verify": "pnpm --filter @dukkanify/core build && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
     "db:up": "docker compose up -d",

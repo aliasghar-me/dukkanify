@@ -12,6 +12,9 @@ import { z } from "zod";
 
 const DEV_JWT_SECRET = "change-me-in-production";
 
+/** Vendors with a registered AiProvider implementation. See AiModule. */
+const AI_PROVIDERS = ["anthropic", "openai", "mock"] as const;
+
 const booleanish = z
   .enum(["true", "false", "1", "0"])
   .transform((v) => v === "true" || v === "1");
@@ -43,9 +46,21 @@ export const EnvSchema = z
     /** Local-only demo sign-in. Forced off in production by `auth.config.ts`. */
     ENABLE_DEV_LOGIN: booleanish.default("false"),
 
-    AI_PROVIDER: z.enum(["anthropic", "mock"]).default("mock"),
+    AI_PROVIDER: z.enum(AI_PROVIDERS).default("mock"),
+    /**
+     * Optional second vendor, tried when the primary is unreachable, timing out
+     * or rate-limited. Composed into a chain in AiModule.
+     */
+    // `.env` files express "unset" as an empty string, which is not a member of
+    // the enum — so it is normalised to undefined rather than failing the boot.
+    AI_FALLBACK_PROVIDER: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.enum(AI_PROVIDERS).optional(),
+    ),
     ANTHROPIC_API_KEY: z.string().default(""),
     ANTHROPIC_MODEL: z.string().default("claude-sonnet-5"),
+    OPENAI_API_KEY: z.string().default(""),
+    OPENAI_MODEL: z.string().default("gpt-4o"),
     /** Hard ceiling on a single provider call, in milliseconds. */
     AI_TIMEOUT_MS: z.coerce.number().int().positive().max(300_000).default(90_000),
 
@@ -68,11 +83,30 @@ export const EnvSchema = z
           "JWT_SECRET must be set to a unique value of at least 32 characters in production (openssl rand -hex 32)",
       });
     }
-    if (env.AI_PROVIDER === "anthropic" && !env.ANTHROPIC_API_KEY) {
+    // Every selected vendor — primary or fallback — needs its credential, or
+    // the "fallback" is just a slower way to fail.
+    for (const vendor of [env.AI_PROVIDER, env.AI_FALLBACK_PROVIDER]) {
+      if (vendor === "anthropic" && !env.ANTHROPIC_API_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ANTHROPIC_API_KEY"],
+          message: "ANTHROPIC_API_KEY is required when Anthropic is selected",
+        });
+      }
+      if (vendor === "openai" && !env.OPENAI_API_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["OPENAI_API_KEY"],
+          message: "OPENAI_API_KEY is required when OpenAI is selected",
+        });
+      }
+    }
+    if (env.AI_PROVIDER === "mock") {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["ANTHROPIC_API_KEY"],
-        message: "ANTHROPIC_API_KEY is required when AI_PROVIDER=anthropic",
+        path: ["AI_PROVIDER"],
+        message:
+          "AI_PROVIDER=mock returns a canned store and must not be used in production",
       });
     }
     if (env.COOKIE_SAMESITE === "none" && env.COOKIE_SECURE === false) {

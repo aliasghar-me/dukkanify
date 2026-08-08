@@ -6,6 +6,18 @@ const BASE = {
   JWT_SECRET: "a".repeat(48),
 };
 
+/**
+ * A production environment that is valid for reasons unrelated to the assertion
+ * under test — production additionally requires a real AI vendor and its key,
+ * so a test about cookies has to satisfy that too.
+ */
+const PRODUCTION = {
+  ...BASE,
+  NODE_ENV: "production",
+  AI_PROVIDER: "anthropic",
+  ANTHROPIC_API_KEY: "sk-ant-test",
+};
+
 function catchError(fn: () => unknown): Error | null {
   try {
     fn();
@@ -111,6 +123,39 @@ describe("production-only invariants", () => {
   });
 });
 
+describe("AI provider configuration", () => {
+  it("treats a blank fallback as no fallback rather than a bad value", () => {
+    // `.env` files spell "unset" as an empty string, which is not an enum member.
+    const env = validateEnv({ ...BASE, AI_FALLBACK_PROVIDER: "" });
+    expect(env.AI_FALLBACK_PROVIDER).toBeUndefined();
+  });
+
+  it("accepts a two-vendor chain", () => {
+    const env = validateEnv({
+      ...PRODUCTION,
+      AI_FALLBACK_PROVIDER: "openai",
+      OPENAI_API_KEY: "sk-openai-test",
+    });
+    expect(env.AI_FALLBACK_PROVIDER).toBe("openai");
+  });
+
+  it("refuses a fallback vendor whose key is missing", () => {
+    // Otherwise the "fallback" is just a slower way to fail during an outage —
+    // the worst possible moment to discover it.
+    const error = catchError(() =>
+      validateEnv({ ...PRODUCTION, AI_FALLBACK_PROVIDER: "openai" }),
+    );
+    expect(error?.message).toMatch(/OPENAI_API_KEY/);
+  });
+
+  it("refuses to serve the canned mock store in production", () => {
+    const error = catchError(() =>
+      validateEnv({ ...BASE, NODE_ENV: "production", AI_PROVIDER: "mock" }),
+    );
+    expect(error?.message).toMatch(/must not be used in production/);
+  });
+});
+
 describe("session cookie options", () => {
   it("is always httpOnly, so client JavaScript can never read the session", () => {
     const options = sessionCookieOptions(validateEnv({ ...BASE }));
@@ -119,9 +164,7 @@ describe("session cookie options", () => {
 
   it("is insecure only outside production", () => {
     expect(sessionCookieOptions(validateEnv({ ...BASE })).secure).toBe(false);
-    expect(
-      sessionCookieOptions(validateEnv({ ...BASE, NODE_ENV: "production" })).secure,
-    ).toBe(true);
+    expect(sessionCookieOptions(validateEnv({ ...PRODUCTION })).secure).toBe(true);
   });
 
   it("honours an explicit override for a TLS-terminating proxy in development", () => {
