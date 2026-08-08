@@ -36,6 +36,10 @@ interface ErrorEnvelope {
 const FRIENDLY: Record<string, string> = {
   rate_limited:
     "You're generating stores faster than we allow. Wait a minute and try again.",
+  // The vendor's limit, not the merchant's — saying "you're too fast" here
+  // sends them away to wait for a limit that was never theirs.
+  upstream_rate_limited:
+    "The AI service is busy right now. Please try again in a moment.",
   upstream_timeout: "That took too long. Try again — a shorter prompt usually helps.",
   upstream_unavailable:
     "The AI service is temporarily unavailable. Please try again in a moment.",
@@ -142,6 +146,29 @@ export function getStore(id: string): Promise<SavedStore> {
   return api<SavedStore>(`/store/${id}`);
 }
 
+export function saveStore(body: {
+  storeId?: string;
+  label: string;
+  store: StoreDefinition;
+}): Promise<SavedStore> {
+  return api<SavedStore>("/store", { method: "POST", body: JSON.stringify(body) });
+}
+
+/** Publish or unpublish. Deliberately separate from saving content. */
+export function setStoreStatus(id: string, status: StoreStatus): Promise<SavedStore> {
+  return api<SavedStore>(`/store/${id}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+/** Restores a version by appending a new one; returns the updated store. */
+export function restoreStoreVersion(id: string, version: number): Promise<SavedStore> {
+  return api<SavedStore>(`/store/${id}/versions/${version}/restore`, {
+    method: "POST",
+  });
+}
+
 export interface StoreVersionSummary {
   version: number;
   label: string;
@@ -162,13 +189,38 @@ export async function generateStoreStream(
   input: { prompt: string; locale: "en-AE" | "ar-AE"; currency: "AED" },
   onEvent: (e: GenerationEvent) => void,
 ): Promise<void> {
-  const res = await fetch(`${API}/generate/stream`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  if (!res.body) throw new Error("No stream body");
+  let res: Response;
+  try {
+    res = await fetch(`${API}/generate/stream`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new ApiError(0, "network_error", FRIENDLY.network_error!);
+  }
+
+  // A failure here is JSON, not SSE. Without this check the error envelope is
+  // fed through the SSE parser, produces an event with no `stage`, and the
+  // builder clears its spinner having shown neither a store nor an error — the
+  // rate limiter and an expired session both become silent no-ops.
+  if (!res.ok) {
+    const envelope = await res
+      .json()
+      .then((body) => body as ErrorEnvelope)
+      .catch(() => ({}) as ErrorEnvelope);
+
+    const code = envelope.error?.code ?? codeForStatus(res.status);
+    throw new ApiError(
+      res.status,
+      code,
+      FRIENDLY[code] ?? envelope.error?.message ?? "Something went wrong.",
+      envelope.error?.requestId ?? res.headers.get("x-request-id") ?? undefined,
+    );
+  }
+
+  if (!res.body) throw new ApiError(res.status, "internal_error", "No stream body.");
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
