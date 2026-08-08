@@ -183,13 +183,13 @@ Every endpoint answers in one envelope:
 | 503    | `upstream_unavailable` / `database_unavailable` | Dependency down                                          |
 | 504    | `upstream_timeout`                              | Provider exceeded its budget                             |
 
-| #   | Check                            | Status | Notes                                                                                                                           |
-| --- | -------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| 7.1 | Not "500 for every failure"      | ✅     | 21 tests in `all-exceptions.filter.spec.ts` cover the whole table                                                               |
-| 7.2 | Request/response schemas         | ✅     | DTOs derive from the same Zod schemas the domain uses                                                                           |
-| 7.3 | Correlation id on every response | 🟢     | `x-request-id` header plus `requestId` in the error body                                                                        |
-| 7.4 | Body size limit                  | 🟢     | 512 KB JSON → 413, verified with a 700 KB payload                                                                               |
-| 7.5 | Pagination on `GET /store`       | ⬜     | Not implemented. One user's store count is small enough that this is not yet a correctness issue; it becomes one at scale — §12 |
+| #   | Check                            | Status | Notes                                                                                                                                        |
+| --- | -------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 7.1 | Not "500 for every failure"      | ✅     | 21 tests in `all-exceptions.filter.spec.ts` cover the whole table                                                                            |
+| 7.2 | Request/response schemas         | ✅     | DTOs derive from the same Zod schemas the domain uses                                                                                        |
+| 7.3 | Correlation id on every response | 🟢     | `x-request-id` header plus `requestId` in the error body                                                                                     |
+| 7.4 | Body size limit                  | 🟢     | 512 KB JSON → 413, verified with a 700 KB payload                                                                                            |
+| 7.5 | Pagination on `GET /store`       | ✅     | Keyset on `(updatedAt, id)`, `limit` capped at 50. `store-cursor.spec.ts` covers the lookahead, the tie-break and a malformed cursor (→ 400) |
 
 ---
 
@@ -255,16 +255,16 @@ javascript:alert(1)            {{constructor.constructor('alert(1)')()}}
 
 Not automated cheaply, and genuinely unverified until run by hand.
 
-| #    | Area                                                                      | Status                                                                                                             |
-| ---- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 11.1 | Full Google OAuth round trip with real credentials                        | ⬜                                                                                                                 |
-| 11.2 | Real-provider generation quality across 20–50 prompts (§3.9)              | ⬜                                                                                                                 |
-| 11.3 | Responsive sweep at 320/375/390/414/768/1024/1280/1440/1920 px            | ⬜                                                                                                                 |
-| 11.4 | Chrome, Safari, Firefox, Edge, iOS Safari, Android Chrome                 | ⬜                                                                                                                 |
-| 11.5 | Arabic/RTL visual review — mixed scripts, no overflow, icons not mirrored | 🟡 Architecture ready (`dir`/`lang` on the storefront root, flex + logical spacing); visual sign-off pending       |
-| 11.6 | Keyboard-only navigation and screen-reader pass                           | 🟡 Landmarks, labelled inputs, `aria-live` on loading states, visible focus rings in place; not audited end to end |
-| 11.7 | DevTools offline / Slow 3G                                                | 🟡 `ApiError` handles network failure with a real message and a retry; not exercised under throttling              |
-| 11.8 | Load test at 50–100 concurrent generations                                | ⬜                                                                                                                 |
+| #    | Area                                                                      | Status                                                                                                                                                                     |
+| ---- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 11.1 | Full Google OAuth round trip with real credentials                        | ⬜                                                                                                                                                                         |
+| 11.2 | Real-provider generation quality across 20–50 prompts (§3.9)              | ⬜                                                                                                                                                                         |
+| 11.3 | Responsive sweep at 320/375/390/414/768/1024/1280/1440/1920 px            | 🟡 Audited and fixed at the code level (wrapping headers, stepped type scale, `min-w-0` truncation, narrower mobile gutters); not yet eyeballed in a browser at each width |
+| 11.4 | Chrome, Safari, Firefox, Edge, iOS Safari, Android Chrome                 | ⬜                                                                                                                                                                         |
+| 11.5 | Arabic/RTL visual review — mixed scripts, no overflow, icons not mirrored | 🟡 Architecture ready (`dir`/`lang` on the storefront root, flex + logical spacing); visual sign-off pending                                                               |
+| 11.6 | Keyboard-only navigation and screen-reader pass                           | 🟡 Landmarks, labelled inputs, `aria-live` on loading states, visible focus rings in place; not audited end to end                                                         |
+| 11.7 | DevTools offline / Slow 3G                                                | 🟡 `ApiError` handles network failure with a real message and a retry; not exercised under throttling                                                                      |
+| 11.8 | Load test at 50–100 concurrent generations                                | ⬜                                                                                                                                                                         |
 
 ---
 
@@ -272,43 +272,45 @@ Not automated cheaply, and genuinely unverified until run by hand.
 
 Listed here so they are found here rather than in review.
 
-1. **Rate-limit and metrics storage is per-process.** Correct on one instance, wrong on N.
-   Redis (`@nestjs/throttler` storage adapter) and a Prometheus exporter are the fixes.
-2. **No OAuth `state` parameter** (§2.13).
-3. **`GET /store` is unpaginated** (§7.5).
-4. **Concurrent edits are last-write-wins and unsignposted** (§10.7).
-5. **Section-level regeneration is unimplemented.** The schema supports patching a single
-   section; the builder only does full regenerates.
-6. **`StoreVersion` snapshots are written but never read back.** No restore UI.
-7. **`.env.example` over-promises providers.** `OPENAI_*` and `GEMINI_*` keys are listed;
-   only `anthropic` and `mock` are implemented. The `AiProvider` interface is the extension
-   point — the work is a provider class plus a registry entry, not a refactor.
+1. **Realtime is single-process.** `StoreEventsService` is a `node:events` emitter, so a tab
+   connected to instance A will not see a write that landed on instance B. Redis pub/sub is
+   the fix, and the service is shaped so that is a change of transport behind one class.
+2. **Metric values are per-process.** Correct by design — Prometheus scrapes each instance and
+   aggregates at query time (`/health/metrics/prometheus`) — but the latency summary exports
+   pre-computed quantiles, which cannot be aggregated across instances. A bucketed histogram
+   is the migration. Rate-limit counters are shared through Redis when `REDIS_URL` is set.
+3. **No visual responsive sign-off** (§11.3). The layouts were audited and fixed at the code
+   level; nobody has looked at them in a browser at each width.
+4. **`AI_FALLBACK_PROVIDER` chains two vendors, not three.** An arbitrary-length chain is a
+   config-parsing change, not an architectural one.
+
+The sequenced plan for closing these is [`next-phases.md`](next-phases.md).
 
 ---
 
 ## 13. Release gate
 
-| Area                              | Gate      | State                               |
-| --------------------------------- | --------- | ----------------------------------- |
-| Build                             | Must pass | ✅ `pnpm build`                     |
-| TypeScript                        | Must pass | ✅ `pnpm typecheck`                 |
-| Lint & format                     | Must pass | ✅ `pnpm lint`, `pnpm format:check` |
-| Tests                             | Must pass | ✅ 133 tests (56 core + 77 API)     |
-| Authentication                    | Must pass | 🟢                                  |
-| Authorization / user isolation    | Must pass | ✅                                  |
-| AI generation & schema validation | Must pass | ✅                                  |
-| Preview & editing                 | Must pass | 🟢                                  |
-| Persistence                       | Must pass | 🟢                                  |
-| API error contract                | Must pass | ✅                                  |
-| XSS                               | Must pass | ✅                                  |
-| Prompt injection                  | Must pass | ✅                                  |
-| Database integrity                | Must pass | 🟢                                  |
-| Error handling                    | Must pass | ✅                                  |
-| README                            | Must pass | 🟢                                  |
-| Git history                       | Must pass | ✅ commitlint locally and in CI     |
-| Production build & boot           | Must pass | ✅ CI boots the artefact            |
-| Clean-machine setup               | Must pass | ✅ CI                               |
-| Mobile responsive                 | Must pass | 🟡 §11.3                            |
+| Area                              | Gate      | State                                     |
+| --------------------------------- | --------- | ----------------------------------------- |
+| Build                             | Must pass | ✅ `pnpm build`                           |
+| TypeScript                        | Must pass | ✅ `pnpm typecheck`                       |
+| Lint & format                     | Must pass | ✅ `pnpm lint`, `pnpm format:check`       |
+| Tests                             | Must pass | ✅ 237 tests (56 core + 147 API + 34 web) |
+| Authentication                    | Must pass | 🟢                                        |
+| Authorization / user isolation    | Must pass | ✅                                        |
+| AI generation & schema validation | Must pass | ✅                                        |
+| Preview & editing                 | Must pass | 🟢                                        |
+| Persistence                       | Must pass | 🟢                                        |
+| API error contract                | Must pass | ✅                                        |
+| XSS                               | Must pass | ✅                                        |
+| Prompt injection                  | Must pass | ✅                                        |
+| Database integrity                | Must pass | 🟢                                        |
+| Error handling                    | Must pass | ✅                                        |
+| README                            | Must pass | 🟢                                        |
+| Git history                       | Must pass | ✅ commitlint locally and in CI           |
+| Production build & boot           | Must pass | ✅ CI boots the artefact                  |
+| Clean-machine setup               | Must pass | ✅ CI                                     |
+| Mobile responsive                 | Must pass | 🟡 §11.3 — code-level only                |
 
 ### Automatic blockers — none present
 

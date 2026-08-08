@@ -41,9 +41,13 @@ Dukkanify is a multi-tenant AI commerce platform: users sign in with Google, des
 
 **Implemented (required):** landing page · Google auth · dashboard (“Welcome Abdullah” + Create Store) · AI prompt interface · full generation pipeline (theme, hero, categories, 8 products, About/Contact) · instant live preview (no refresh) · inline editor · PostgreSQL persistence · REST endpoints (`POST /generate`, `POST /store`, `GET /store`) · Prisma schema for Users/Stores/Pages/Sections/Products · clean modular architecture.
 
-**Implemented (bonus):** streaming generation (SSE) · undo/redo · version history with restore · Arabic/RTL storefronts · multi-vendor AI with a fallback chain.
+**Implemented (bonus):** streaming generation (SSE) · undo/redo · version history with restore · realtime multi-client updates (SSE) · Arabic/RTL storefronts · three AI vendors behind one interface, with a fallback chain.
 
-**Not implemented:** Next.js Server Actions and realtime multi-client updates. Both are listed as bonuses in the brief; they are named here rather than implied, because an unclaimed gap is cheaper than an overstated one.
+**Also implemented, beyond the brief:** section-level AI rewriting (change one headline without regenerating — or paying for — the whole store) · optimistic concurrency, so two tabs cannot silently overwrite each other · keyset pagination on the store list · OAuth `state` · Redis-backed rate limiting · a Prometheus metrics endpoint.
+
+**Partly implemented:** Next.js Server Actions — used for cache invalidation ([`app/builder/actions.ts`](apps/web/app/builder/actions.ts)), but deliberately _not_ for the writes themselves, because the API's session cookie never reaches the Vercel origin in the deployed topology. The reasoning is in that file's header.
+
+**Honest limits:** realtime is a single-process `EventEmitter`, so it works within one instance and not across replicas; the responsive layouts were fixed at the code level but never eyeballed in a browser. Both are in [`docs/qa-checklist.md`](docs/qa-checklist.md) §12, named rather than implied.
 
 ## The core architectural decision
 
@@ -65,13 +69,13 @@ This buys us:
 
 ## Tech stack
 
-| Layer    | Choice                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------ |
-| Frontend | Next.js 15 (App Router), React 18, **TypeScript (strict)**, TailwindCSS, shadcn/ui               |
-| Backend  | NestJS 10 (modular + DI), PostgreSQL, Prisma ORM                                                 |
-| AI       | Anthropic Claude (`claude-sonnet-5`) via official SDK, with a vendor-agnostic provider interface |
-| Shared   | `@dukkanify/core` — the Zod contract + types + cultural design system                            |
-| Tooling  | pnpm workspaces, Docker Compose (Postgres), Vitest                                               |
+| Layer    | Choice                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------- |
+| Frontend | Next.js 15 (App Router), React 18, **TypeScript (strict)**, TailwindCSS, shadcn/ui           |
+| Backend  | NestJS 10 (modular + DI), PostgreSQL, Prisma ORM                                             |
+| AI       | Anthropic Claude (`claude-sonnet-5`), OpenAI and Gemini behind one vendor-agnostic interface |
+| Shared   | `@dukkanify/core` — the Zod contract + types + cultural design system                        |
+| Tooling  | pnpm workspaces, Docker Compose (Postgres + optional Redis), Vitest                          |
 
 ## Project structure
 
@@ -100,7 +104,7 @@ dukkanify/
 ├── packages/
 │   └── core/                    # THE CONTRACT: Zod schema, types, cultural system, money
 ├── docs/                        # architecture.md, ai-workflow.md, decisions.md
-└── docker-compose.yml           # PostgreSQL 16
+└── docker-compose.yml           # PostgreSQL 16 + Redis 7 (Redis optional)
 ```
 
 ## Database schema
@@ -147,21 +151,24 @@ System and user prompts are separated ([`apps/api/src/ai/prompt/prompt.service.t
 
 ## API documentation
 
-| Method  | Path                                   | Auth | Purpose                                    |
-| ------- | -------------------------------------- | ---- | ------------------------------------------ |
-| `GET`   | `/auth/google`                         | –    | Start Google OAuth                         |
-| `GET`   | `/auth/google/callback`                | –    | Mint session cookie, redirect to dashboard |
-| `GET`   | `/auth/me`                             | ✅   | Current user                               |
-| `POST`  | `/generate`                            | ✅   | Generate a validated `StoreDefinition`     |
-| `POST`  | `/generate/stream`                     | ✅   | Same, streamed as SSE milestones           |
-| `GET`   | `/store`                               | ✅   | List the caller's stores                   |
-| `POST`  | `/store`                               | ✅   | Persist a store (+ version snapshot)       |
-| `GET`   | `/store/:id`                           | ✅   | Fetch an owned store                       |
-| `PATCH` | `/store/:id/status`                    | ✅   | Publish or unpublish                       |
-| `GET`   | `/store/:id/versions`                  | ✅   | Version history (newest first)             |
-| `POST`  | `/store/:id/versions/:version/restore` | ✅   | Restore a version by appending a new one   |
-| `GET`   | `/store/public/:slug`                  | –    | Public published storefront                |
-| `GET`   | `/health`                              | –    | Liveness/readiness probe                   |
+| Method  | Path                                        | Auth | Purpose                                      |
+| ------- | ------------------------------------------- | ---- | -------------------------------------------- |
+| `GET`   | `/auth/google`                              | –    | Start Google OAuth                           |
+| `GET`   | `/auth/google/callback`                     | –    | Mint session cookie, redirect to dashboard   |
+| `GET`   | `/auth/me`                                  | ✅   | Current user                                 |
+| `POST`  | `/generate`                                 | ✅   | Generate a validated `StoreDefinition`       |
+| `POST`  | `/generate/stream`                          | ✅   | Same, streamed as SSE milestones             |
+| `GET`   | `/store`                                    | ✅   | List the caller's stores (`?limit=&cursor=`) |
+| `POST`  | `/store`                                    | ✅   | Persist a store (+ version snapshot)         |
+| `GET`   | `/store/:id`                                | ✅   | Fetch an owned store                         |
+| `PATCH` | `/store/:id/status`                         | ✅   | Publish or unpublish                         |
+| `GET`   | `/store/:id/versions`                       | ✅   | Version history (newest first)               |
+| `POST`  | `/store/:id/versions/:version/restore`      | ✅   | Restore a version by appending a new one     |
+| `POST`  | `/store/:id/sections/:sectionId/regenerate` | ✅   | Rewrite one section with AI, in place        |
+| `GET`   | `/store/:id/events`                         | ✅   | SSE stream of changes from other clients     |
+| `GET`   | `/store/public/:slug`                       | –    | Public published storefront                  |
+| `GET`   | `/health`                                   | –    | Liveness/readiness probe                     |
+| `GET`   | `/health/metrics/prometheus`                | –    | Metrics in Prometheus exposition format      |
 
 ## Local development
 

@@ -23,9 +23,10 @@ Other scripts: `pnpm dev:web` / `pnpm dev:api`, `pnpm build`, `pnpm lint`, `pnpm
 ### Tests
 
 ```bash
-pnpm test                                                # everything (56 core + 89 API)
+pnpm test                                                # everything (56 core + 147 API + 34 web)
 pnpm --filter @dukkanify/core test                       # the contract tests
 pnpm --filter @dukkanify/api test                        # pipeline, isolation, errors, config
+pnpm --filter @dukkanify/web test                        # mapper, history stack, API error contract
 pnpm --filter @dukkanify/core exec vitest run -t "rejects negative"   # single test by name
 pnpm --filter @dukkanify/core exec vitest                # watch mode
 ```
@@ -207,18 +208,16 @@ CI runs with `AI_PROVIDER=mock`, so it never needs a key and never spends tokens
 
 ## Known gaps
 
-Kept current deliberately — `docs/qa-checklist.md` §12 is the authoritative, fuller list.
+Kept current deliberately — `docs/qa-checklist.md` §12 is the authoritative, fuller list, and
+`docs/next-phases.md` is the sequenced plan for closing them.
 
-- Rate-limit and metrics storage is in-memory, so both are per-instance. Redis is the fix.
-- No OAuth `state` parameter (login-CSRF, not account takeover); needs a stateless signed-state
-  store, since `passport`'s `state: true` would require `express-session`.
-- `GET /store` is unpaginated.
-- Concurrent edits from two tabs are last-write-wins, and the UI does not say so.
-- Section-level regeneration is unimplemented — the builder only does full regenerates, though the
-  schema supports patching a single section.
-- Realtime multi-client updates are not implemented; a second open tab will not see another's edits.
-- Gemini is not implemented. `anthropic`, `openai` and `mock` are, and `AI_FALLBACK_PROVIDER`
-  chains two of them.
+- Realtime is a single-process `EventEmitter`, so a second tab only follows along when both are
+  served by the same instance. Redis pub/sub behind `StoreEventsService` is the fix.
+- Metric values are per-process. That is correct for Prometheus (it scrapes and aggregates each
+  instance), but the exported latency summary carries pre-computed quantiles, which cannot be
+  aggregated — a bucketed histogram is the migration.
+- The responsive layouts were fixed at the code level but never eyeballed in a browser.
+- `AI_FALLBACK_PROVIDER` chains exactly two vendors.
 
 ## Traps worth knowing
 
@@ -245,4 +244,5 @@ for each of the choices above), `docs/ai-workflow.md` (how AI assistants were us
 `docs/qa-checklist.md` (per-item QA status with the command that verifies each one),
 `docs/deployment.md` (Vercel settings for the web app, why the API needs a container host, and
 the cookie/CORS variables the two halves must agree on), `docs/implementation-plan.md`
-(phased roadmap).
+(the closed roadmap that took the repo to spec compliance), `docs/next-phases.md` (what remains,
+sequenced into commit-sized tasks).

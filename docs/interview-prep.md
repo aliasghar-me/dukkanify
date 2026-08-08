@@ -62,9 +62,10 @@ locale have not met yet. A prompt is a request; this is the enforcement.
 **"Where would this break first under load?"**
 Generation. It is synchronous, in the request path, and bounded only by a
 90-second timeout and a 5/minute per-user limit. §4 moves it to a queue. Second
-would be the in-memory rate limiter and metrics, which are per-instance and
-therefore wrong the moment there are two instances — Redis is the fix, and it is
-listed as a known gap rather than glossed over.
+would be realtime: `StoreEventsService` is a single-process emitter, so with two
+instances a tab only sees writes that happened to land on its own. Redis pub/sub
+behind that one class is the fix, and it is named in §12 rather than glossed over.
+Rate limiting is already shared through Redis when `REDIS_URL` is set.
 
 ---
 
@@ -96,7 +97,10 @@ expensive to run early.
 2. **Move generation to a queue** with dedicated workers. It is the only slow,
    expensive, failure-prone operation, and it should not share a process with
    cheap reads.
-3. **Redis** for rate limits and metrics, which are per-instance today.
+3. **Redis pub/sub** behind `StoreEventsService`, so realtime survives more than
+   one instance. Rate-limit counters already share a Redis; metrics stay
+   per-process on purpose and are aggregated by the Prometheus scraper, though
+   the latency summary wants to become a bucketed histogram to aggregate cleanly.
 4. **Postgres read replicas**, with the tenant-aware indexes already in place
    (`ownerId`, `slug`, `storeId, category`).
 5. **Object storage** for real product images, replacing the deterministic
@@ -141,11 +145,15 @@ spacing rather than left/right offsets.
 
 ### Modify persistence
 
-Most likely ask: section-level regeneration, a known gap. Shape:
-`PATCH /store/:id/pages/:pageSlug/sections/:index`, validating the body against
-**one variant** of `SectionSchema` rather than the whole store, then replacing
-that row. The schema already supports it; the reason it is not built is that the
-builder only ever does full regenerates.
+Most likely ask: section-level regeneration — which now ships, so know it cold
+rather than describing it. `POST /store/:id/sections/:sectionId/regenerate`
+validates the model's answer against **one variant** of `SectionSchema` and
+enforces that `type` did not change, because a valid section of the wrong type
+would swap the renderer and the editor out from under a caller who asked for new
+copy. Two non-obvious parts worth volunteering: a version snapshot is a _whole_
+definition, so a partial write still needs the relational→definition mapper; and
+the ownership check and the section lookup both run before the model is called,
+so a bad id costs nothing.
 
 ### Add a theme
 
@@ -159,14 +167,14 @@ union — so a font that is offered but not loadable will not compile.
 
 ## 6. Two-week roadmap
 
-Week 1 — correctness and cost, in dependency order: Redis for limits and metrics;
-queue-based generation; section-level regeneration; an AI eval suite (fixed
-prompts, asserted properties, tracked over model changes); OAuth `state`;
-pagination on `GET /store`.
+Week 1 — correctness and cost, in dependency order: queue-based generation;
+Redis pub/sub so realtime survives more than one instance; an AI eval suite
+(fixed prompts, asserted properties, tracked over model changes); a browser
+sign-off on the responsive layouts.
 
 Week 2 — scale and polish: CDN storefront delivery; object storage; read
-replicas; tenant quotas; optimistic concurrency on save (today's last-write-wins
-is a known gap); admin analytics from the metrics already collected.
+replicas; tenant quotas; a bucketed latency histogram so percentiles aggregate
+across instances; admin analytics from the metrics already collected.
 
 ---
 
@@ -174,15 +182,17 @@ is a known gap); admin analytics from the metrics already collected.
 
 Naming a weakness first is stronger than defending it after.
 
-- **Rate limits and metrics are in-memory**, therefore per-instance and wrong at
-  two instances.
-- **Concurrent edits are last-write-wins** and the UI does not say so.
+- **Realtime works within one instance only.** It is a `node:events` emitter.
+  Redis pub/sub behind `StoreEventsService` is the real answer; the class is
+  shaped so that is a transport swap, not a redesign.
+- **The responsive layouts were never opened in a browser.** They were audited
+  and fixed at the code level. Say so before someone resizes a window.
 - **`POST /auth/dev-login` exists**, double-gated behind an explicit flag and a
   non-production `NODE_ENV`. It was added because the seed script promised a demo
   user that nothing could actually sign in as. Say it is a deliberate trade for
   reviewability and would not ship.
-- **Realtime is not implemented.** The honest version is a single-process
-  EventEmitter that does not survive a second instance; Redis pub/sub is the real
-  answer and was not worth faking.
-- **Gemini is not implemented.** Two vendors and a fallback chain prove the
-  boundary; a third is copy-paste and two more untested code paths.
+- **The rate limiter fails open** when Redis is unreachable. That is a choice,
+  not an oversight: failing closed turns a cache outage into a total outage, and
+  rate limiting is a cost control rather than an authorisation boundary.
+- **Latency percentiles are pre-computed per instance**, so they cannot be
+  averaged across replicas. A bucketed histogram is the fix.
