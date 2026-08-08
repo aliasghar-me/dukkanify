@@ -134,6 +134,25 @@ export class StoresRepository {
     return this.prisma.store.update({ where: { id }, data: { status } });
   }
 
+  /**
+   * Version metadata, newest first. Deliberately omits `snapshot`: a history
+   * list needs labels and timestamps, not N copies of a whole store definition.
+   */
+  listVersions(storeId: string) {
+    return this.prisma.storeVersion.findMany({
+      where: { storeId },
+      orderBy: { version: "desc" },
+      select: { version: true, label: true, createdAt: true },
+    });
+  }
+
+  findVersion(storeId: string, version: number) {
+    return this.prisma.storeVersion.findUnique({
+      where: { storeId_version: { storeId, version } },
+      select: { version: true, label: true, snapshot: true },
+    });
+  }
+
   /** Published slugs, for Next.js static generation of public storefronts. */
   publishedSlugs() {
     return this.prisma.store.findMany({

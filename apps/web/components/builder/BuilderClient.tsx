@@ -7,6 +7,7 @@ import { toStoreDefinition } from "@/lib/mapStore";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
 import { useHistory } from "./useHistory";
 import { InlineEditor } from "./InlineEditor";
+import { VersionHistory } from "./VersionHistory";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -29,6 +30,8 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
   const [progress, setProgress] = useState<GenerationStage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Bumped whenever a save writes a new version, so history reloads. */
+  const [savedAt, setSavedAt] = useState(0);
   /** Which page the preview is showing. Undefined means the home page. */
   const [pageSlug, setPageSlug] = useState<string | undefined>();
   /** Identity of the persisted store, once saved. `null` while unsaved. */
@@ -118,6 +121,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
         store,
       });
       setSaved({ id: result.id, slug: result.slug, status: result.status });
+      setSavedAt((n) => n + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
     } finally {
@@ -269,6 +273,19 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                   </a>
                 )}
               </div>
+            )}
+
+            {saved && (
+              <VersionHistory
+                storeId={saved.id}
+                refreshKey={savedAt}
+                // A restore appends a new version, so it starts a fresh editing
+                // timeline — `reset`, not `set`.
+                onRestored={(restored) => {
+                  reset(restored);
+                  setSavedAt((n) => n + 1);
+                }}
+              />
             )}
           </>
         )}

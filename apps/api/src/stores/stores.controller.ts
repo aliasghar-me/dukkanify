@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthUser } from "../auth/jwt.strategy";
@@ -34,6 +43,30 @@ export class StoresController {
   @UseGuards(JwtAuthGuard)
   get(@CurrentUser() user: AuthUser, @Param("id") id: string) {
     return this.stores.getOwned(id, user.id);
+  }
+
+  /** Version history for an owned store, newest first. */
+  @Get(":id/versions")
+  @UseGuards(JwtAuthGuard)
+  listVersions(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+    return this.stores.listVersions(id, user.id);
+  }
+
+  /**
+   * Restore a previous version. Appends a new version rather than rewinding, so
+   * the state being restored over remains recoverable.
+   *
+   * `ParseIntPipe` keeps a non-numeric segment from reaching the query layer as
+   * NaN, which Prisma would reject with a 500 instead of a 400.
+   */
+  @Post(":id/versions/:version/restore")
+  @UseGuards(JwtAuthGuard)
+  restoreVersion(
+    @CurrentUser() user: AuthUser,
+    @Param("id") id: string,
+    @Param("version", ParseIntPipe) version: number,
+  ) {
+    return this.stores.restoreVersion(id, user.id, version);
   }
 
   /** Publish or unpublish an owned store. */

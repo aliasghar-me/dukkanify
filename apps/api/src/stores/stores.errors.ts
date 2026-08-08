@@ -22,3 +22,30 @@ export class PublishedStoreNotFoundError extends AppError {
     super("not_found", "Store not found", { context: { slug } });
   }
 }
+
+export class StoreVersionNotFoundError extends AppError {
+  constructor(storeId: string, version: number) {
+    super("not_found", "That version does not exist", {
+      context: { storeId, version },
+    });
+  }
+}
+
+/**
+ * A snapshot that no longer satisfies the contract.
+ *
+ * Only reachable if the schema tightened after the snapshot was written, which
+ * is exactly when restoring blindly would be worst: it would reintroduce data
+ * the current rules reject. Snapshots are re-validated on the way out for the
+ * same reason model output is validated on the way in — stored data is still
+ * untrusted input once the rules have moved.
+ */
+export class StoreVersionInvalidError extends AppError {
+  constructor(storeId: string, version: number, issues: string) {
+    super(
+      "conflict",
+      "That version predates the current store format and cannot be restored",
+      { context: { storeId, version, issues } },
+    );
+  }
+}

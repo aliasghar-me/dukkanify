@@ -1,7 +1,13 @@
 import { Injectable } from "@nestjs/common";
+import { parseStoreDefinition } from "@dukkanify/core";
 import type { StoreDefinition, StoreStatus } from "@dukkanify/core";
 import { StoresRepository } from "./stores.repository";
-import { PublishedStoreNotFoundError, StoreNotFoundError } from "./stores.errors";
+import {
+  PublishedStoreNotFoundError,
+  StoreNotFoundError,
+  StoreVersionInvalidError,
+  StoreVersionNotFoundError,
+} from "./stores.errors";
 import { MetricsService } from "../common/observability/metrics.service";
 
 /**
@@ -66,6 +72,45 @@ export class StoresService {
     const id = await this.repo.save(params);
     this.metrics.increment(params.storeId ? "store_saved" : "store_created");
     return this.getOwned(id, params.ownerId);
+  }
+
+  /** Version history for a store the caller owns, newest first. */
+  async listVersions(storeId: string, ownerId: string) {
+    await this.getOwned(storeId, ownerId);
+    return this.repo.listVersions(storeId);
+  }
+
+  /**
+   * Restores a previous version by writing a NEW one.
+   *
+   * History is append-only: restoring version 2 over version 5 produces version
+   * 6 with version 2's content, so the state you restored *from* is still there
+   * to go back to. A destructive restore would make undo a one-way door.
+   *
+   * The snapshot is re-validated on the way out — see StoreVersionInvalidError.
+   */
+  async restoreVersion(storeId: string, ownerId: string, version: number) {
+    await this.getOwned(storeId, ownerId);
+
+    const snapshot = await this.repo.findVersion(storeId, version);
+    if (!snapshot) throw new StoreVersionNotFoundError(storeId, version);
+
+    const parsed = parseStoreDefinition(snapshot.snapshot);
+    if (!parsed.ok) {
+      const issues = parsed.issues
+        .map((i) => `${i.path.join(".") || "<root>"}: ${i.message}`)
+        .join("; ");
+      throw new StoreVersionInvalidError(storeId, version, issues);
+    }
+
+    await this.repo.save({
+      ownerId,
+      storeId,
+      label: `Restored version ${version}`,
+      def: parsed.store,
+    });
+    this.metrics.increment("store_saved");
+    return this.getOwned(storeId, ownerId);
   }
 
   /**
