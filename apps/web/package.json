@@ -2,7 +2,7 @@
   "name": "@dukkanify/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Dukkanify Next.js 15 frontend \u2014 landing, dashboard, AI builder, and the deterministic storefront renderer.",
+  "description": "Dukkanify Next.js 15 frontend — landing, dashboard, AI builder, and the deterministic storefront renderer.",
   "scripts": {
     "build": "next build",
     "dev": "next dev -p 3000",
@@ -24,12 +24,14 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.2",
     "@types/node": "^22.7.4",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^9",
     "eslint-config-next": "^15",
+    "jsdom": "^30.0.1",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.13",
     "typescript": "^5.6.2",
