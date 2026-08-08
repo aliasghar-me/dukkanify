@@ -8,9 +8,13 @@ import { Button } from "@/components/ui/button";
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-oud text-sand">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <span className="text-xl font-bold text-gold">دُكّانِفاي · Dukkanify</span>
-        <nav className="flex items-center gap-6 text-sm text-sand/80">
+      {/* `flex-wrap` rather than a hamburger: three items wrap onto a second
+          line cleanly at 320px, and a menu nobody needs is a menu to maintain. */}
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 sm:px-6">
+        <span className="text-lg font-bold text-gold sm:text-xl">
+          دُكّانِفاي · Dukkanify
+        </span>
+        <nav className="flex items-center gap-4 text-sm text-sand/80 sm:gap-6">
           <a href="#how">How it works</a>
           <a href="#features">Features</a>
           <Button asChild variant="gold" size="sm">
@@ -19,21 +23,24 @@ export default function LandingPage() {
         </nav>
       </header>
 
-      <section className="mx-auto max-w-4xl px-6 py-24 text-center">
-        <p className="mb-4 text-sm uppercase tracking-[0.3em] text-gold/80">
+      <section className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-24">
+        <p className="mb-4 text-xs uppercase tracking-[0.2em] text-gold/80 sm:text-sm sm:tracking-[0.3em]">
           AI Commerce, Emirati soul
         </p>
-        <h1 className="text-5xl font-bold leading-tight sm:text-6xl">
+        {/* Steps up rather than down: 48px on a 320px screen leaves barely two
+            words per line, so the headline starts at 36px and grows. */}
+        <h1 className="text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
           Describe your shop.
           <br />
           <span className="text-gold">We build the store.</span>
         </h1>
-        <p className="mx-auto mt-6 max-w-xl text-lg text-sand/80">
+        <p className="mx-auto mt-6 max-w-xl text-base text-sand/80 sm:text-lg">
           Type a sentence like “a luxury oud & perfume store for the UAE.” Dukkanify
           generates a live, editable, Arabic-first storefront — theme, products, pages and
           all — in seconds.
         </p>
-        <div className="mt-10 flex justify-center gap-4">
+        {/* Two large buttons do not fit side by side under ~380px. */}
+        <div className="mt-10 flex flex-wrap justify-center gap-4">
           <Button asChild variant="gold" size="lg">
             {/* Routes through the dashboard rather than straight at the OAuth
                 endpoint, so an install without Google credentials lands on the
@@ -51,7 +58,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="how" className="border-t border-sand/10 px-6 py-20">
+      <section id="how" className="border-t border-sand/10 px-4 py-16 sm:px-6 sm:py-20">
         <div className="mx-auto grid max-w-5xl gap-8 sm:grid-cols-3">
           {[
             ["1 · Describe", "Write a prompt in English or Arabic."],
@@ -66,7 +73,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="features" className="px-6 py-20">
+      <section id="features" className="px-4 py-16 sm:px-6 sm:py-20">
         <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2">
           {[
             [

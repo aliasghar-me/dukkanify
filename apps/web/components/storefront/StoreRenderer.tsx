@@ -36,18 +36,18 @@ function HeroSection({ section, store }: SectionProps) {
   const { palette } = store.theme;
   return (
     <section
-      className="px-6 py-24 text-center"
+      className="px-4 py-16 text-center sm:px-6 sm:py-24"
       style={{ background: palette.background, color: palette.foreground }}
     >
       <h1
-        className="mx-auto max-w-3xl text-4xl font-bold sm:text-5xl"
+        className="mx-auto max-w-3xl text-3xl font-bold sm:text-4xl lg:text-5xl"
         style={headingStyle}
         data-edit="hero.headline"
       >
         {section.headline}
       </h1>
       <p
-        className="mx-auto mt-4 max-w-xl text-lg opacity-80"
+        className="mx-auto mt-4 max-w-xl text-base opacity-80 sm:text-lg"
         data-edit="hero.subheadline"
       >
         {section.subheadline}
@@ -73,7 +73,7 @@ function CategoriesSection({
 
   return (
     <section
-      className="border-y px-6 py-10"
+      className="border-y px-4 py-8 sm:px-6 sm:py-10"
       style={{ borderColor: accent }}
       aria-label={section.title}
     >
@@ -119,10 +119,13 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
 
   return (
     <section
-      className="px-6 py-16"
+      className="px-4 py-12 sm:px-6 sm:py-16"
       style={{ background: store.theme.palette.background }}
     >
-      <h2 className="mb-10 text-center text-2xl font-semibold" style={headingStyle}>
+      <h2
+        className="mb-8 text-center text-2xl font-semibold sm:mb-10"
+        style={headingStyle}
+      >
         {section.title}
       </h2>
       {visible.length === 0 && (
@@ -130,7 +133,10 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
           No products in this category yet.
         </p>
       )}
-      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-6 sm:grid-cols-4">
+      {/* Two-up on phones, as commerce grids conventionally are. The narrower
+          gutter and gap are what make two columns readable at 320px rather than
+          two slivers. */}
+      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
         {visible.map((p: ProductDef, i) => (
           <article
             key={i}
@@ -163,7 +169,7 @@ function RichTextSection({ section, store }: SectionProps) {
   if (section.type !== "richText") return null;
   return (
     <section
-      className="px-6 py-16"
+      className="px-4 py-12 sm:px-6 sm:py-16"
       style={{ background: store.theme.palette.background }}
     >
       <div className="mx-auto max-w-2xl text-center">
@@ -180,10 +186,12 @@ function ContactSection({ section, store }: SectionProps) {
   if (section.type !== "contact") return null;
   return (
     <section
-      className="px-6 py-16"
+      className="px-4 py-12 sm:px-6 sm:py-16"
       style={{ background: store.theme.palette.background }}
     >
-      <div className="mx-auto max-w-md text-center">
+      {/* `break-words`: an unbroken email or address is a single long token
+          that would otherwise push the page wider than the viewport. */}
+      <div className="mx-auto max-w-md break-words text-center">
         <h2 className="mb-4 text-2xl font-semibold" style={headingStyle}>
           {section.title}
         </h2>
@@ -199,7 +207,7 @@ function TestimonialsSection({ section, store }: SectionProps) {
   if (section.type !== "testimonials") return null;
   return (
     <section
-      className="px-6 py-16"
+      className="px-4 py-12 sm:px-6 sm:py-16"
       style={{ background: store.theme.palette.background }}
     >
       <h2 className="mb-10 text-center text-2xl font-semibold" style={headingStyle}>
@@ -340,8 +348,11 @@ export function StoreRenderer({
         ...themeStyle(store.theme),
       }}
     >
+      {/* Wraps instead of overflowing: a long store name plus three page links
+          does not fit on one 320px line, and logical spacing keeps the wrap
+          correct in RTL without any mirrored classes. */}
       <header
-        className="flex items-center justify-between px-6 py-4"
+        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 sm:px-6"
         style={{ borderBottom: `1px solid ${store.theme.palette.accent}` }}
       >
         <span
@@ -350,7 +361,7 @@ export function StoreRenderer({
         >
           {store.name}
         </span>
-        <nav aria-label="Store pages" className="flex gap-4 text-sm">
+        <nav aria-label="Store pages" className="flex flex-wrap gap-4 text-sm">
           {store.pages.map((p) => (
             <StoreNavItem
               key={p.slug}
