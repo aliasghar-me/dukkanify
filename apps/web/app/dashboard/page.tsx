@@ -137,16 +137,39 @@ export default function DashboardPage() {
             <ul className="grid gap-4 sm:grid-cols-2">
               {stores.map((s) => (
                 <li key={s.id}>
-                  <Card>
+                  {/* `relative` bounds the stretched link below to this card. */}
+                  <Card className="relative transition hover:shadow-md">
                     <CardContent className="p-5">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-oud">{s.name}</span>
+                        {/* The whole card is the edit target. `absolute inset-0`
+                            stretches the link over the card so the click area is
+                            the card, while the anchor text stays the store name
+                            for screen readers and the status bar. */}
+                        <span className="font-semibold text-oud">
+                          <Link
+                            href={`/builder?storeId=${encodeURIComponent(s.id)}`}
+                            className="after:absolute after:inset-0 hover:underline"
+                          >
+                            {s.name}
+                          </Link>
+                        </span>
                         <Badge>{s.status}</Badge>
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">/{s.slug}</p>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Updated {new Date(s.updatedAt).toLocaleDateString()}
-                      </p>
+                      <div className="mt-2 flex items-center justify-between">
+                        <p className="text-xs text-muted-foreground">
+                          Updated {new Date(s.updatedAt).toLocaleDateString()}
+                        </p>
+                        {s.status === "published" && (
+                          // Sits above the stretched link so it wins the click.
+                          <Link
+                            href={`/store/${encodeURIComponent(s.slug)}`}
+                            className="relative z-10 text-xs text-gold underline"
+                          >
+                            View live →
+                          </Link>
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 </li>

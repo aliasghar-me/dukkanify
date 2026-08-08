@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import type { StoreDefinition, GenerationStage, StoreStatus } from "@dukkanify/core";
-import { generateStoreStream, saveStore, setStoreStatus } from "@/lib/api";
+import { generateStoreStream, getStore, saveStore, setStoreStatus } from "@/lib/api";
+import { toStoreDefinition } from "@/lib/mapStore";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
 import { useHistory } from "./useHistory";
 import { InlineEditor } from "./InlineEditor";
@@ -22,12 +23,14 @@ const STAGE_LABELS: Partial<Record<GenerationStage, string>> = {
 const EXAMPLE =
   "Create a luxury perfume store for UAE customers. Use an Emirati-inspired premium aesthetic. Include Oud, Perfume, Bukhoor and Gifts. Use AED pricing.";
 
-export function BuilderClient() {
+export function BuilderClient({ storeId }: { storeId?: string }) {
   const [prompt, setPrompt] = useState(EXAMPLE);
   const [locale, setLocale] = useState<"en-AE" | "ar-AE">("en-AE");
   const [progress, setProgress] = useState<GenerationStage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Which page the preview is showing. Undefined means the home page. */
+  const [pageSlug, setPageSlug] = useState<string | undefined>();
   /** Identity of the persisted store, once saved. `null` while unsaved. */
   const [saved, setSaved] = useState<{
     id: string;
@@ -47,6 +50,42 @@ export function BuilderClient() {
     reset,
   } = useHistory<StoreDefinition | null>(null);
 
+  /**
+   * Reopen an existing store for editing. The API returns relational rows, so
+   * they are mapped back through the same `toStoreDefinition` the public
+   * storefront uses — the builder and the storefront never diverge on how a
+   * persisted store becomes a StoreDefinition.
+   *
+   * `reset` rather than `set`: this is the start of a new editing timeline, so
+   * undo must not walk back into the previous store's history.
+   */
+  useEffect(() => {
+    if (!storeId) return;
+    let cancelled = false;
+
+    (async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        const store = await getStore(storeId);
+        if (cancelled) return;
+        reset(toStoreDefinition(store));
+        setSaved({ id: store.id, slug: store.slug, status: store.status });
+        setLocale(store.locale);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load that store");
+        }
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId, reset]);
+
   const generate = useCallback(async () => {
     setBusy(true);
     setError(null);
@@ -54,7 +93,11 @@ export function BuilderClient() {
     try {
       await generateStoreStream({ prompt, locale, currency: "AED" }, (e) => {
         setProgress((p) => [...p, e.stage]);
-        if (e.stage === "generation_completed" && e.store) reset(e.store);
+        if (e.stage === "generation_completed" && e.store) {
+          reset(e.store);
+          // A fresh store: show its home page, not the previous store's About.
+          setPageSlug(undefined);
+        }
         if (e.stage === "generation_failed") setError(e.error ?? "Generation failed");
       });
     } catch (err) {
@@ -163,7 +206,7 @@ export function BuilderClient() {
 
         {store && (
           <>
-            <InlineEditor store={store} onChange={setStore} />
+            <InlineEditor store={store} onChange={setStore} pageSlug={pageSlug} />
             <div className="flex gap-2">
               <Button
                 onClick={undo}
@@ -234,7 +277,14 @@ export function BuilderClient() {
       {/* ── Live preview ──────────────────────────────────────────── */}
       <main className="overflow-auto bg-neutral-100">
         {store ? (
-          <StoreRenderer store={store} />
+          <StoreRenderer
+            store={store}
+            pageSlug={pageSlug}
+            // No linkBase: an unsaved store has no public URL, so the nav
+            // switches pages in memory instead of navigating away and losing
+            // unsaved edits.
+            onNavigate={setPageSlug}
+          />
         ) : (
           <div className="flex h-full items-center justify-center text-neutral-400">
             Your generated storefront will appear here.
