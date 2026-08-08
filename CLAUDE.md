@@ -41,11 +41,18 @@ connects to them — but `env()` validates at import time, so the shape has to p
 
 ### Git hooks (husky)
 
-| Hook         | Runs                                    | Why there                                                    |
-| ------------ | --------------------------------------- | ------------------------------------------------------------ |
-| `pre-commit` | `lint-staged` (eslint --fix + prettier) | Staged files only, so it stays under a couple of seconds     |
-| `commit-msg` | `commitlint`                            | Conventional Commits with a closed scope list                |
-| `pre-push`   | core build → typecheck → test           | The whole-repo gate; nothing broken reaches the remote or CI |
+| Hook         | Runs                                                      | Why there                                                      |
+| ------------ | --------------------------------------------------------- | -------------------------------------------------------------- |
+| `pre-commit` | `lint-staged` (eslint --fix + prettier), then `pnpm lint` | Every commit is lint-clean. ~2s for the full pass              |
+| `commit-msg` | `commitlint`                                              | Conventional Commits with a closed scope list                  |
+| `pre-push`   | core build → typecheck → test → `pnpm build`              | Nothing reaches the remote that won't compile, pass, or deploy |
+
+`pre-commit` runs two lint passes because they catch different things. `lint-staged` fixes the
+staged files in place; the workspace-wide `pnpm lint` then catches breakage in files you did not
+touch — a removed export, a renamed symbol another module still imports.
+
+`pre-push` ends with the full production build, so a green hook means a green Vercel deploy rather
+than a hopeful one. It takes about 20 seconds from a clean tree.
 
 Commit format: `type(scope): subject`. Scopes are enumerated in `commitlint.config.mjs`
 (`core`, `api`, `web`, `db`, `auth`, `ai`, `store`, `editor`, `ci`, `deps`) — adding a new one
@@ -217,4 +224,6 @@ Kept current deliberately — `docs/qa-checklist.md` §12 is the authoritative, 
 `docs/architecture.md` (system diagram, scaling story), `docs/decisions.md` (ADR-style rationale
 for each of the choices above), `docs/ai-workflow.md` (how AI assistants were used to build this),
 `docs/qa-checklist.md` (per-item QA status with the command that verifies each one),
-`docs/implementation-plan.md` (phased roadmap).
+`docs/deployment.md` (Vercel settings for the web app, why the API needs a container host, and
+the cookie/CORS variables the two halves must agree on), `docs/implementation-plan.md`
+(phased roadmap).

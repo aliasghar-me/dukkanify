@@ -1,5 +1,19 @@
 #!/usr/bin/env sh
-# Fast, staged-files-only checks. Anything slower than a couple of seconds
-# belongs in pre-push or CI — a hook people routinely bypass with --no-verify
+# Two lint passes, because they catch different things.
+#
+# lint-staged runs eslint --fix and prettier over the staged files only, so most
+# problems are repaired in place rather than reported. That is the fast path.
+#
+# `pnpm lint` then re-runs eslint across the whole workspace. It is not
+# redundant: a staged-files pass cannot see a change that breaks a rule in a
+# file you did not touch — a removed export, a renamed symbol another module
+# still imports. At roughly two seconds for this repo it is cheap enough to run
+# every time, and a broken lint that reaches CI costs minutes instead.
+#
+# Typecheck, tests and the production build stay in pre-push: they are an order
+# of magnitude slower, and a hook people routinely bypass with --no-verify
 # protects nothing.
+set -e
+
 pnpm exec lint-staged
+pnpm lint
