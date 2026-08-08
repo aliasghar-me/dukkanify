@@ -237,6 +237,9 @@ Kept current deliberately — `docs/qa-checklist.md` §12 is the authoritative, 
 
 ## Reference docs
 
+`docs/interview-prep.md` is the crib sheet for the post-submission technical review:
+the architectural defense, the live-coding drills, and the weaknesses to volunteer.
+
 `docs/architecture.md` (system diagram, scaling story), `docs/decisions.md` (ADR-style rationale
 for each of the choices above), `docs/ai-workflow.md` (how AI assistants were used to build this),
 `docs/qa-checklist.md` (per-item QA status with the command that verifies each one),

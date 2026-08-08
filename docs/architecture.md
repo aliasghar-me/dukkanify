@@ -58,13 +58,22 @@ Its module + DI boundaries keep auth, AI, stores and persistence isolated — ex
 
 ## Extensibility — the live-coding answer
 
-Adding a section type (e.g. **testimonials**, already wired) is three touch-points, nothing else:
+Adding a section type (e.g. **testimonials**, already wired) is four touch-points, nothing else:
 
 1. **Contract** — add a variant to the `SectionSchema` discriminated union in `packages/core/src/schema.ts`.
 2. **Renderer** — add one row to `SECTION_REGISTRY` in `components/storefront/StoreRenderer.tsx`.
-3. **AI** — the prompt already lists allowed section types; the model can now use it.
+3. **Editor** — add a `case` to `SectionFields` in `components/builder/InlineEditor.tsx`.
+4. **AI** — the prompt already lists allowed section types; the model can now use it.
 
-No other rendering code changes because the renderer is registry-driven. The same shape covers RTL (a locale + direction token the renderer already honours) and new themes (palette/typography tokens).
+Steps 2 and 3 are not optional and not remembered — they are enforced. `SECTION_REGISTRY` is typed
+`Record<SectionType, …>`, so a missing row fails to compile, and `SectionFields` ends in a
+`const exhaustive: never = section`, so an unhandled variant fails to compile too. Step 1 therefore
+_forces_ the other two: the type system will not let a section type exist that the storefront cannot
+render or the merchant cannot edit.
+
+No other rendering code changes because the renderer is registry-driven. The same shape covers RTL
+(a locale + direction token the renderer already honours) and new themes (palette/typography tokens,
+enumerated in the contract and read by the editor's pickers).
 
 ## Scaling to 100,000 stores
 
