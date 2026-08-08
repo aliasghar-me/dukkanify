@@ -10,7 +10,7 @@ import {
 import type { Request, Response } from "express";
 import { AuthService } from "./auth.service";
 import { JwtAuthGuard } from "./jwt-auth.guard";
-import { GoogleAuthGuard } from "./google-auth.guard";
+import { GoogleAuthGuard, GoogleCallbackGuard } from "./google-auth.guard";
 import { CurrentUser } from "./current-user.decorator";
 import type { AuthUser } from "./jwt.strategy";
 import { isDevLoginEnabled, isGoogleOAuthConfigured } from "./auth.config";
@@ -51,7 +51,7 @@ export class AuthController {
 
   /** OAuth callback: mint a session cookie and bounce back to the web app. */
   @Get("google/callback")
-  @UseGuards(GoogleAuthGuard)
+  @UseGuards(GoogleCallbackGuard)
   googleCallback(@Req() req: Request, @Res() res: Response): void {
     const user = req.user as { id: string };
     this.setSessionCookie(res, user.id);
