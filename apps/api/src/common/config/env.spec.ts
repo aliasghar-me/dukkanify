@@ -148,6 +148,23 @@ describe("AI provider configuration", () => {
     expect(error?.message).toMatch(/OPENAI_API_KEY/);
   });
 
+  it("accepts Gemini as a primary vendor", () => {
+    const env = validateEnv({
+      ...PRODUCTION,
+      AI_PROVIDER: "gemini",
+      GEMINI_API_KEY: "gemini-test-key",
+    });
+    expect(env.AI_PROVIDER).toBe("gemini");
+    expect(env.GEMINI_MODEL).toBe("gemini-2.5-flash");
+  });
+
+  it("refuses Gemini without its key", () => {
+    // Same rule as the other two vendors: a selected provider with no
+    // credential fails at boot, not on the first merchant's first prompt.
+    const error = catchError(() => validateEnv({ ...PRODUCTION, AI_PROVIDER: "gemini" }));
+    expect(error?.message).toMatch(/GEMINI_API_KEY/);
+  });
+
   it("refuses to serve the canned mock store in production", () => {
     const error = catchError(() =>
       validateEnv({ ...BASE, NODE_ENV: "production", AI_PROVIDER: "mock" }),

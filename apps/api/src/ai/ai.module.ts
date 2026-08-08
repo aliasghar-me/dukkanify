@@ -6,6 +6,7 @@ import { PromptService } from "./prompt/prompt.service";
 import { AI_PROVIDER, type AiProvider } from "./providers/ai-provider.interface";
 import { AnthropicProvider } from "./providers/anthropic.provider";
 import { OpenAiProvider } from "./providers/openai.provider";
+import { GeminiProvider } from "./providers/gemini.provider";
 import { MockProvider } from "./providers/mock.provider";
 import { FallbackProvider } from "./providers/fallback.provider";
 import { env } from "../common/config/env";
@@ -27,19 +28,22 @@ import { env } from "../common/config/env";
     PromptService,
     AnthropicProvider,
     OpenAiProvider,
+    GeminiProvider,
     MockProvider,
     {
       provide: AI_PROVIDER,
-      inject: [AnthropicProvider, OpenAiProvider, MockProvider],
+      inject: [AnthropicProvider, OpenAiProvider, GeminiProvider, MockProvider],
       useFactory: (
         anthropic: AnthropicProvider,
         openai: OpenAiProvider,
+        gemini: GeminiProvider,
         mock: MockProvider,
       ): AiProvider => {
         const config = env();
         const byName: Record<string, AiProvider> = {
           anthropic,
           openai,
+          gemini,
           mock,
         };
 

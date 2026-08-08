@@ -13,7 +13,7 @@ import { z } from "zod";
 const DEV_JWT_SECRET = "change-me-in-production";
 
 /** Vendors with a registered AiProvider implementation. See AiModule. */
-const AI_PROVIDERS = ["anthropic", "openai", "mock"] as const;
+const AI_PROVIDERS = ["anthropic", "openai", "gemini", "mock"] as const;
 
 const booleanish = z
   .enum(["true", "false", "1", "0"])
@@ -61,8 +61,24 @@ export const EnvSchema = z
     ANTHROPIC_MODEL: z.string().default("claude-sonnet-5"),
     OPENAI_API_KEY: z.string().default(""),
     OPENAI_MODEL: z.string().default("gpt-4o"),
+    GEMINI_API_KEY: z.string().default(""),
+    GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
     /** Hard ceiling on a single provider call, in milliseconds. */
     AI_TIMEOUT_MS: z.coerce.number().int().positive().max(300_000).default(90_000),
+
+    /**
+     * Shared rate-limit storage. Optional: unset means the in-process Map,
+     * which is correct on exactly one instance and silently multiplies every
+     * limit by the replica count on more than one.
+     *
+     * Not a boot requirement even in production, because a single-container
+     * deployment is a legitimate topology and refusing to start would be wrong
+     * for it. `ThrottlingModule` warns loudly instead.
+     */
+    REDIS_URL: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.string().url().optional(),
+    ),
 
     /** Generation is the expensive endpoint; it gets its own tighter budget. */
     RATE_LIMIT_GENERATE_PER_MIN: z.coerce.number().int().positive().default(5),
@@ -98,6 +114,13 @@ export const EnvSchema = z
           code: z.ZodIssueCode.custom,
           path: ["OPENAI_API_KEY"],
           message: "OPENAI_API_KEY is required when OpenAI is selected",
+        });
+      }
+      if (vendor === "gemini" && !env.GEMINI_API_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["GEMINI_API_KEY"],
+          message: "GEMINI_API_KEY is required when Gemini is selected",
         });
       }
     }
