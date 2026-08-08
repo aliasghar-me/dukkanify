@@ -142,14 +142,6 @@ export function getStore(id: string): Promise<SavedStore> {
   return api<SavedStore>(`/store/${id}`);
 }
 
-export function saveStore(body: {
-  storeId?: string;
-  label: string;
-  store: StoreDefinition;
-}): Promise<SavedStore> {
-  return api<SavedStore>("/store", { method: "POST", body: JSON.stringify(body) });
-}
-
 export interface StoreVersionSummary {
   version: number;
   label: string;
@@ -159,21 +151,6 @@ export interface StoreVersionSummary {
 /** Version history, newest first. Metadata only — snapshots stay server-side. */
 export function listStoreVersions(id: string): Promise<StoreVersionSummary[]> {
   return api<StoreVersionSummary[]>(`/store/${id}/versions`);
-}
-
-/** Restores a version by appending a new one; returns the updated store. */
-export function restoreStoreVersion(id: string, version: number): Promise<SavedStore> {
-  return api<SavedStore>(`/store/${id}/versions/${version}/restore`, {
-    method: "POST",
-  });
-}
-
-/** Publish or unpublish. Deliberately separate from saving content. */
-export function setStoreStatus(id: string, status: StoreStatus): Promise<SavedStore> {
-  return api<SavedStore>(`/store/${id}/status`, {
-    method: "PATCH",
-    body: JSON.stringify({ status }),
-  });
 }
 
 /**

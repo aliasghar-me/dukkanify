@@ -2,11 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { StoreDefinition } from "@dukkanify/core";
-import {
-  listStoreVersions,
-  restoreStoreVersion,
-  type StoreVersionSummary,
-} from "@/lib/api";
+import { listStoreVersions, type StoreVersionSummary } from "@/lib/api";
+import { restoreVersionAction } from "@/app/builder/actions";
 import { toStoreDefinition } from "@/lib/mapStore";
 import { Button } from "@/components/ui/button";
 
@@ -50,8 +47,12 @@ export function VersionHistory({
     setBusy(true);
     setError(null);
     try {
-      const restored = await restoreStoreVersion(storeId, version);
-      onRestored(toStoreDefinition(restored));
+      const result = await restoreVersionAction(storeId, version);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      onRestored(toStoreDefinition(result.data));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Restore failed");

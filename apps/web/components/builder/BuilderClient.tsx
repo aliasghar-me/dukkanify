@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useEffect } from "react";
 import type { StoreDefinition, GenerationStage, StoreStatus } from "@dukkanify/core";
-import { generateStoreStream, getStore, saveStore, setStoreStatus } from "@/lib/api";
+import { generateStoreStream, getStore } from "@/lib/api";
+import { saveStoreAction, setStoreStatusAction } from "@/app/builder/actions";
 import { toStoreDefinition } from "@/lib/mapStore";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
 import { useHistory } from "./useHistory";
@@ -115,12 +116,20 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
     setBusy(true);
     setError(null);
     try {
-      const result = await saveStore({
+      const result = await saveStoreAction({
         storeId: saved?.id,
         label: saved ? "Edited store" : "Initial generation",
         store,
       });
-      setSaved({ id: result.id, slug: result.slug, status: result.status });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setSaved({
+        id: result.data.id,
+        slug: result.data.slug,
+        status: result.data.status,
+      });
       setSavedAt((n) => n + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
@@ -139,8 +148,16 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
     setBusy(true);
     setError(null);
     try {
-      const result = await setStoreStatus(saved.id, next);
-      setSaved({ id: result.id, slug: result.slug, status: result.status });
+      const result = await setStoreStatusAction(saved.id, next);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setSaved({
+        id: result.data.id,
+        slug: result.data.slug,
+        status: result.data.status,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Publish failed");
     } finally {
