@@ -30,7 +30,11 @@ export function InlineEditor({
   pageSlug,
 }: {
   store: StoreDefinition;
-  onChange: (next: StoreDefinition) => void;
+  /**
+   * `coalesceKey` identifies the field being edited, so a run of keystrokes in
+   * one input collapses into a single undo step. See useHistory.
+   */
+  onChange: (next: StoreDefinition, coalesceKey?: string) => void;
   /** Which page's sections to edit. Defaults to the home page. */
   pageSlug?: string;
 }) {
@@ -38,24 +42,32 @@ export function InlineEditor({
   const page = pageSlug ? (store.pages.find((p) => p.slug === pageSlug) ?? home) : home;
 
   /** Replaces one section on one page, leaving every other page untouched. */
-  function updateSection(target: PageDef, index: number, patch: Partial<SectionDef>) {
-    onChange({
-      ...store,
-      pages: store.pages.map((p) =>
-        p.slug !== target.slug
-          ? p
-          : {
-              ...p,
-              sections: p.sections.map((s, i) =>
-                i === index ? ({ ...s, ...patch } as SectionDef) : s,
-              ),
-            },
-      ),
-    });
+  function updateSection(
+    target: PageDef,
+    index: number,
+    patch: Partial<SectionDef>,
+    coalesceKey?: string,
+  ) {
+    onChange(
+      {
+        ...store,
+        pages: store.pages.map((p) =>
+          p.slug !== target.slug
+            ? p
+            : {
+                ...p,
+                sections: p.sections.map((s, i) =>
+                  i === index ? ({ ...s, ...patch } as SectionDef) : s,
+                ),
+              },
+        ),
+      },
+      coalesceKey,
+    );
   }
 
-  function updateTheme(patch: Partial<Theme>) {
-    onChange({ ...store, theme: { ...store.theme, ...patch } });
+  function updateTheme(patch: Partial<Theme>, coalesceKey?: string) {
+    onChange({ ...store, theme: { ...store.theme, ...patch } }, coalesceKey);
   }
 
   return (
@@ -64,13 +76,15 @@ export function InlineEditor({
         <Field
           label="Store name"
           value={store.name}
-          onChange={(name) => onChange({ ...store, name })}
+          onChange={(name) => onChange({ ...store, name }, "store.name")}
         />
         <Field
           label="Description"
           value={store.description}
           multiline
-          onChange={(description) => onChange({ ...store, description })}
+          onChange={(description) =>
+            onChange({ ...store, description }, "store.description")
+          }
         />
       </Group>
 
@@ -82,7 +96,10 @@ export function InlineEditor({
               label={role}
               value={store.theme.palette[role]}
               onChange={(value) =>
-                updateTheme({ palette: { ...store.theme.palette, [role]: value } })
+                updateTheme(
+                  { palette: { ...store.theme.palette, [role]: value } },
+                  `theme.palette.${role}`,
+                )
               }
             />
           ))}
@@ -117,12 +134,15 @@ export function InlineEditor({
             label="Page title"
             value={page.title}
             onChange={(title) =>
-              onChange({
-                ...store,
-                pages: store.pages.map((p) =>
-                  p.slug === page.slug ? { ...p, title } : p,
-                ),
-              })
+              onChange(
+                {
+                  ...store,
+                  pages: store.pages.map((p) =>
+                    p.slug === page.slug ? { ...p, title } : p,
+                  ),
+                },
+                `page.${page.slug}.title`,
+              )
             }
           />
           {page.sections.map((section, i) => (
@@ -132,7 +152,9 @@ export function InlineEditor({
               </p>
               <SectionFields
                 section={section}
-                onChange={(patch) => updateSection(page, i, patch)}
+                onChange={(patch, field) =>
+                  updateSection(page, i, patch, `section.${page.slug}.${i}.${field}`)
+                }
               />
             </div>
           ))}
@@ -145,27 +167,34 @@ export function InlineEditor({
             <Field
               label="Name"
               value={product.name}
-              onChange={(name) => onChange(patchProduct(store, i, { name }))}
+              onChange={(name) =>
+                onChange(patchProduct(store, i, { name }), `product.${i}.name`)
+              }
             />
             <Field
               label="Description"
               value={product.description}
               multiline
               onChange={(description) =>
-                onChange(patchProduct(store, i, { description }))
+                onChange(
+                  patchProduct(store, i, { description }),
+                  `product.${i}.description`,
+                )
               }
             />
             <div className="grid grid-cols-2 gap-2">
               <Field
                 label="Category"
                 value={product.category}
-                onChange={(category) => onChange(patchProduct(store, i, { category }))}
+                onChange={(category) =>
+                  onChange(patchProduct(store, i, { category }), `product.${i}.category`)
+                }
               />
               <PriceField
                 label={`Price (${store.currency})`}
                 minor={product.priceMinor}
                 onChange={(priceMinor) =>
-                  onChange(patchProduct(store, i, { priceMinor }))
+                  onChange(patchProduct(store, i, { priceMinor }), `product.${i}.price`)
                 }
               />
             </div>
@@ -200,7 +229,8 @@ function SectionFields({
   onChange,
 }: {
   section: SectionDef;
-  onChange: (patch: Partial<SectionDef>) => void;
+  /** `field` names the edited property, so each one is its own undo step. */
+  onChange: (patch: Partial<SectionDef>, field: string) => void;
 }) {
   switch (section.type) {
     case "hero":
@@ -209,18 +239,18 @@ function SectionFields({
           <Field
             label="Headline"
             value={section.headline}
-            onChange={(headline) => onChange({ headline })}
+            onChange={(headline) => onChange({ headline }, "headline")}
           />
           <Field
             label="Subheadline"
             value={section.subheadline}
             multiline
-            onChange={(subheadline) => onChange({ subheadline })}
+            onChange={(subheadline) => onChange({ subheadline }, "subheadline")}
           />
           <Field
             label="Button label"
             value={section.ctaLabel}
-            onChange={(ctaLabel) => onChange({ ctaLabel })}
+            onChange={(ctaLabel) => onChange({ ctaLabel }, "ctaLabel")}
           />
         </>
       );
@@ -231,18 +261,21 @@ function SectionFields({
           <Field
             label="Title"
             value={section.title}
-            onChange={(title) => onChange({ title })}
+            onChange={(title) => onChange({ title }, "title")}
           />
           <Field
             label="Categories (comma separated)"
             value={section.categories.join(", ")}
             onChange={(value) =>
-              onChange({
-                categories: value
-                  .split(",")
-                  .map((c) => c.trim())
-                  .filter(Boolean),
-              })
+              onChange(
+                {
+                  categories: value
+                    .split(",")
+                    .map((c) => c.trim())
+                    .filter(Boolean),
+                },
+                "categories",
+              )
             }
           />
         </>
@@ -253,7 +286,7 @@ function SectionFields({
         <Field
           label="Title"
           value={section.title}
-          onChange={(title) => onChange({ title })}
+          onChange={(title) => onChange({ title }, "title")}
         />
       );
 
@@ -263,14 +296,14 @@ function SectionFields({
           <Field
             label="Title"
             value={section.title}
-            onChange={(title) => onChange({ title })}
+            onChange={(title) => onChange({ title }, "title")}
           />
           <Field
             label="Body"
             value={section.body}
             multiline
             rows={5}
-            onChange={(body) => onChange({ body })}
+            onChange={(body) => onChange({ body }, "body")}
           />
         </>
       );
@@ -281,23 +314,23 @@ function SectionFields({
           <Field
             label="Title"
             value={section.title}
-            onChange={(title) => onChange({ title })}
+            onChange={(title) => onChange({ title }, "title")}
           />
           <Field
             label="Email"
             value={section.email}
-            onChange={(email) => onChange({ email })}
+            onChange={(email) => onChange({ email }, "email")}
           />
           <Field
             label="Phone"
             value={section.phone}
-            onChange={(phone) => onChange({ phone })}
+            onChange={(phone) => onChange({ phone }, "phone")}
           />
           <Field
             label="Address"
             value={section.address}
             multiline
-            onChange={(address) => onChange({ address })}
+            onChange={(address) => onChange({ address }, "address")}
           />
         </>
       );
@@ -308,7 +341,7 @@ function SectionFields({
           <Field
             label="Title"
             value={section.title}
-            onChange={(title) => onChange({ title })}
+            onChange={(title) => onChange({ title }, "title")}
           />
           {section.items.map((item, i) => (
             <div key={i} className="mt-2">
@@ -317,18 +350,26 @@ function SectionFields({
                 value={item.quote}
                 multiline
                 onChange={(quote) =>
-                  onChange({
-                    items: section.items.map((t, j) => (j === i ? { ...t, quote } : t)),
-                  })
+                  onChange(
+                    {
+                      items: section.items.map((t, j) => (j === i ? { ...t, quote } : t)),
+                    },
+                    `items.${i}.quote`,
+                  )
                 }
               />
               <Field
                 label={`Author ${i + 1}`}
                 value={item.author}
                 onChange={(author) =>
-                  onChange({
-                    items: section.items.map((t, j) => (j === i ? { ...t, author } : t)),
-                  })
+                  onChange(
+                    {
+                      items: section.items.map((t, j) =>
+                        j === i ? { ...t, author } : t,
+                      ),
+                    },
+                    `items.${i}.author`,
+                  )
                 }
               />
             </div>
@@ -377,6 +418,7 @@ function Field({
   multiline?: boolean;
   rows?: number;
 }) {
+  // Each input owns its coalesce key via the caller's onChange closure.
   const className = "mt-1 w-full border-sand/20 bg-sand/10 text-sand";
   return (
     <label className="block">

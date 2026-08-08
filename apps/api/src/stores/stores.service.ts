@@ -40,12 +40,6 @@ export class StoresService {
     return store;
   }
 
-  /** Slugs of every published store (used for static generation). */
-  async publishedSlugs(): Promise<string[]> {
-    const rows = await this.repo.publishedSlugs();
-    return rows.map((r) => r.slug);
-  }
-
   /** Public storefront by slug (published stores only). */
   async getPublic(slug: string) {
     const store = await this.repo.findBySlugPublished(slug);

@@ -25,7 +25,6 @@ function repositoryStub(overrides: Partial<StoresRepository> = {}) {
     }),
     findBySlugPublished: vi.fn(async () => null),
     listForOwner: vi.fn(async () => []),
-    publishedSlugs: vi.fn(async () => [{ slug: "noor" }]),
     save: vi.fn(async () => STORE_OF_A),
     setStatus: vi.fn(async () => undefined),
     ...overrides,

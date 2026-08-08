@@ -21,7 +21,13 @@ export class StoresRepository {
           include: { sections: { orderBy: { order: "asc" } } },
           orderBy: { order: "asc" },
         },
-        versions: { orderBy: { version: "desc" } },
+        // Versions are deliberately NOT included. This query is the response
+        // body of GET /store/:id, POST /store, PATCH /store/:id/status and
+        // restore, and each snapshot is a whole StoreDefinition — after a few
+        // dozen saves that is megabytes of payload on every builder open and
+        // every click of Save, none of which the client reads. History is its
+        // own endpoint (`listVersions`), which returns metadata without
+        // snapshots.
       },
     });
   }
@@ -150,14 +156,6 @@ export class StoresRepository {
     return this.prisma.storeVersion.findUnique({
       where: { storeId_version: { storeId, version } },
       select: { version: true, label: true, snapshot: true },
-    });
-  }
-
-  /** Published slugs, for Next.js static generation of public storefronts. */
-  publishedSlugs() {
-    return this.prisma.store.findMany({
-      where: { status: "published" },
-      select: { slug: true },
     });
   }
 

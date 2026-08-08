@@ -80,13 +80,6 @@ export class StoresController {
     return this.stores.setStatus(id, user.id, dto.status);
   }
 
-  // Declared before "public/:slug" so the literal segment wins the match.
-  /** Published slugs — lets Next.js statically generate the public storefronts. */
-  @Get("public/slugs")
-  publishedSlugs() {
-    return this.stores.publishedSlugs();
-  }
-
   /** Public storefront by slug — no auth (published stores only). */
   @Get("public/:slug")
   getPublic(@Param("slug") slug: string) {

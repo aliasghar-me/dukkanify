@@ -160,7 +160,6 @@ System and user prompts are separated ([`apps/api/src/ai/prompt/prompt.service.t
 | `PATCH` | `/store/:id/status`                    | ✅   | Publish or unpublish                       |
 | `GET`   | `/store/:id/versions`                  | ✅   | Version history (newest first)             |
 | `POST`  | `/store/:id/versions/:version/restore` | ✅   | Restore a version by appending a new one   |
-| `GET`   | `/store/public/slugs`                  | –    | Published slugs, for static generation     |
 | `GET`   | `/store/public/:slug`                  | –    | Public published storefront                |
 | `GET`   | `/health`                              | –    | Liveness/readiness probe                   |
 
