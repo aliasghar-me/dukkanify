@@ -9,11 +9,17 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        /** Saffron. Reserved for the one thing on a screen you are meant to press. */
         gold: "bg-gold text-oud hover:bg-gold/90",
         outline:
           "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
         ghost: "hover:bg-accent hover:text-accent-foreground",
-        success: "bg-emerald-600 text-white hover:bg-emerald-600/90",
+        /**
+         * Pistachio, not emerald. A confirming action needs to read as calm and
+         * distinct from the saffron call to action — and a mid-green button on
+         * a deep green ground disappears into it.
+         */
+        success: "bg-pistachio text-oud hover:bg-pistachio/90",
       },
       size: {
         default: "h-10 px-4 py-2",

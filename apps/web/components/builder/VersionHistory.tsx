@@ -67,12 +67,12 @@ export function VersionHistory({
   if (versions.length === 0 && !error) return null;
 
   return (
-    <details className="rounded-md bg-sand/5 p-3">
-      <summary className="cursor-pointer text-xs uppercase tracking-widest text-sand/60">
+    <details className="rounded-md bg-ink/40 p-3">
+      <summary className="cursor-pointer text-xs uppercase tracking-widest text-pistachio/80">
         History ({versions.length})
       </summary>
 
-      {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
+      {error && <p className="mt-2 text-xs text-rose-200">{error}</p>}
 
       <ul className="mt-3 space-y-2">
         {versions.map((v, index) => (
@@ -95,7 +95,7 @@ export function VersionHistory({
                 variant="outline"
                 disabled={busy}
                 onClick={() => restore(v.version)}
-                className="h-7 shrink-0 border-sand/20 bg-transparent text-xs text-sand hover:bg-sand/10 hover:text-sand"
+                className="h-7 shrink-0 border-pistachio/25 bg-transparent text-xs text-sand hover:bg-sand/10 hover:text-sand"
               >
                 Restore
               </Button>

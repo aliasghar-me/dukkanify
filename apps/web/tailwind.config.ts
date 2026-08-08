@@ -8,13 +8,34 @@ const config: Config = {
     container: { center: true, padding: "1.5rem" },
     extend: {
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        sans: ["var(--font-body)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
+        kufi: ["var(--font-kufi)", "var(--font-body)", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       colors: {
-        // Dukkanify brand — desert gold + ink, an Emirati-luxury palette.
-        sand: "#FBF7F0",
-        oud: "#14110F",
-        gold: "#C8A24B",
+        /**
+         * Dukkanify brand.
+         *
+         * The palette is a majlis interior after dark, not a desert at sunset:
+         * a deep resinous green ground, limewash plaster for anything that
+         * behaves like paper, pistachio for quiet emphasis, and saffron
+         * reserved for the one thing on a screen you are meant to press.
+         *
+         * The names are stable on purpose. Every surface in the app —
+         * dashboard, builder, panels, buttons — is already painted through
+         * these three tokens, so re-tuning their values repaints the product
+         * without touching a single component. `gold` is now a burnt saffron
+         * rather than a metallic; it stays in the gold family and stays true
+         * to its usage, which is "the accent".
+         */
+        sand: "#F2EDE3",
+        oud: "#0C3A33",
+        gold: "#E0913B",
+        /** Quiet emphasis on dark ground — labels, rules, secondary type. */
+        pistachio: "#BFCBA0",
+        /** Deeper than the ground, for wells and insets. */
+        ink: "#071A17",
         // shadcn/ui tokens (driven by CSS variables in globals.css).
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

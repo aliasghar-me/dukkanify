@@ -4,25 +4,94 @@
 
 @layer base {
   :root {
-    --font-sans: "Inter", system-ui, sans-serif;
+    /**
+     * shadcn/ui tokens, tuned to the brand palette in tailwind.config.ts.
+     *
+     * Light surfaces are limewash plaster rather than white: the product's own
+     * chrome should look like the material it is named for, and pure white next
+     * to a deep green ground reads as a hole rather than a page. Foreground is
+     * a green-black, so text on plaster carries a trace of the ground colour
+     * instead of going neutral grey.
+     */
+    --background: 39 33% 92%; /* limewash plaster  #F2EDE3 */
+    --foreground: 165 42% 6%; /* green-black ink   #071A17 */
+    --card: 39 40% 96%;
+    --card-foreground: 165 42% 6%;
+    --primary: 170 65% 14%; /* majlis green      #0C3A33 */
+    --primary-foreground: 39 33% 92%;
+    --secondary: 39 24% 86%;
+    --secondary-foreground: 170 65% 14%;
+    --muted: 39 24% 86%;
+    --muted-foreground: 168 12% 36%;
+    --accent: 74 27% 71%; /* pistachio         #BFCBA0 */
+    --accent-foreground: 170 65% 14%;
+    --border: 39 18% 82%;
+    --input: 39 18% 82%;
+    --ring: 31 72% 55%; /* saffron           #E0913B */
+    /* Squarer than the shadcn default: plaster and joinery, not soft plastic. */
+    --radius: 0.25rem;
+  }
+}
 
-    /* shadcn/ui design tokens — a warm, Emirati-neutral base. */
-    --background: 40 33% 97%;
-    --foreground: 30 12% 8%;
-    --card: 0 0% 100%;
-    --card-foreground: 30 12% 8%;
-    --primary: 30 12% 8%;
-    --primary-foreground: 40 33% 97%;
-    --secondary: 40 20% 92%;
-    --secondary-foreground: 30 12% 12%;
-    --muted: 40 20% 92%;
-    --muted-foreground: 30 8% 40%;
-    --accent: 40 40% 88%;
-    --accent-foreground: 30 12% 12%;
-    --border: 40 15% 86%;
-    --input: 40 15% 86%;
-    --ring: 41 52% 54%;
-    --radius: 0.5rem;
+/**
+ * The page-load sequence for the landing hero.
+ *
+ * One orchestrated moment rather than scattered effects: the English line
+ * arrives, the axis rule draws itself, and the Arabic mirrors in beneath it.
+ * That order is the argument the page is making, so it is worth the three
+ * keyframes — and it is CSS only, which keeps the landing page a server
+ * component with no client JavaScript at all.
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.draw {
+  transform-origin: left center;
+  animation: draw 0.8s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.caret {
+  animation: blink 1.1s step-end infinite;
+}
+
+/**
+ * Reduced motion is a preference, not a downgrade: the sequence is removed
+ * entirely rather than shortened, and every element lands in its final state.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .draw,
+  .caret {
+    animation: none;
+    opacity: 1;
+    transform: none;
   }
 }
 

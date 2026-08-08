@@ -21,8 +21,8 @@ export function Group({
   defaultOpen?: boolean;
 }) {
   return (
-    <details open={defaultOpen} className="rounded-md bg-sand/5 p-3">
-      <summary className="cursor-pointer text-xs uppercase tracking-widest text-sand/60">
+    <details open={defaultOpen} className="rounded-md bg-ink/40 p-3">
+      <summary className="cursor-pointer text-xs uppercase tracking-widest text-pistachio/80">
         {label}
       </summary>
       <div className="mt-3 space-y-2">{children}</div>
@@ -46,7 +46,7 @@ export function Field({
   rows?: number;
 }) {
   // Each input owns its coalesce key via the caller's onChange closure.
-  const className = "mt-1 w-full border-sand/20 bg-sand/10 text-sand";
+  const className = "mt-1 w-full border-pistachio/25 bg-sand/10 text-sand";
   return (
     <label className="block">
       <span className="text-xs text-sand/70">{label}</span>
@@ -109,7 +109,7 @@ export function SelectField<T extends string>({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        className="mt-1 h-9 w-full rounded-md border border-sand/20 bg-sand/10 px-2 text-sm text-sand"
+        className="mt-1 h-9 w-full rounded-md border border-pistachio/25 bg-sand/10 px-2 text-sm text-sand"
       >
         {options.map((option) => (
           <option key={option} value={option} className="text-oud">
@@ -148,7 +148,7 @@ export function PriceField({
           const major = Number.parseFloat(e.target.value);
           if (Number.isFinite(major) && major > 0) onChange(toMinor(major));
         }}
-        className="mt-1 h-9 border-sand/20 bg-sand/10 text-sand"
+        className="mt-1 h-9 border-pistachio/25 bg-sand/10 text-sand"
       />
     </label>
   );

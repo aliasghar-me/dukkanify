@@ -10,7 +10,7 @@ export default function StoreNotFound() {
     <main className="grid min-h-screen place-items-center bg-sand px-6">
       <div className="max-w-md text-center">
         <h1 className="text-2xl font-bold text-oud">Store not found</h1>
-        <p className="mt-3 text-neutral-600">
+        <p className="mt-3 text-muted-foreground">
           This storefront isn&apos;t published, or the link is out of date.
         </p>
         <Link

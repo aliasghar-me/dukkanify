@@ -22,13 +22,15 @@ export function LiveChangeNotice({
   hasLocalEdits: boolean;
   onReload: () => void;
 }) {
+  // Pistachio: news, not a demand. Saffron is reserved for the conflict prompt,
+  // where the merchant actually has to choose something.
   return (
     <div
       role="status"
-      className="space-y-2 rounded-md border border-sky-400/40 bg-sky-400/10 p-3"
+      className="space-y-2 rounded border border-pistachio/40 bg-pistachio/10 p-3"
     >
-      <p className="text-sm text-sky-100">This store was just updated somewhere else.</p>
-      <p className="text-xs text-sky-100/70">
+      <p className="text-sm text-sand">This store was just updated somewhere else.</p>
+      <p className="text-xs text-sand/70">
         {hasLocalEdits
           ? "Loading it will discard your unsaved edits. Saving instead will ask you which version to keep."
           : "You have no unsaved edits, so loading it is safe."}
@@ -38,7 +40,7 @@ export function LiveChangeNotice({
         disabled={busy}
         size="sm"
         variant="outline"
-        className="w-full border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+        className="w-full border-pistachio/30 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
       >
         Load the latest version
       </Button>

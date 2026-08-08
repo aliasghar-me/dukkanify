@@ -23,10 +23,16 @@ export function PublishPanel({
   const live = status === "published";
 
   return (
-    <div className="space-y-2 rounded-md border border-sand/15 p-3">
+    <div className="space-y-2 rounded-md border border-pistachio/20 p-3">
       <div className="flex items-center justify-between text-xs">
-        <span className="text-sand/60">Status</span>
-        <span className={live ? "text-emerald-300" : "text-sand/70"}>{status}</span>
+        <span className="font-mono uppercase tracking-widest text-pistachio/70">
+          Status
+        </span>
+        {/* Live is stated in the palette's emphasis colour; draft is stated
+            quietly. The difference has to survive being read at a glance. */}
+        <span className={live ? "font-medium text-pistachio" : "text-sand/50"}>
+          {status}
+        </span>
       </div>
       <Button
         onClick={onToggle}
@@ -34,7 +40,7 @@ export function PublishPanel({
         variant={live ? "outline" : "gold"}
         className={
           live
-            ? "w-full border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+            ? "w-full border-pistachio/25 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
             : "w-full"
         }
       >

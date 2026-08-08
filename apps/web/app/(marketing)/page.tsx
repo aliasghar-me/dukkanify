@@ -2,104 +2,190 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 /**
- * High-converting landing page. Server component (no client JS) with an
- * Emirati-luxury identity: desert-gold on ink, generous type, one clear CTA.
+ * The landing page.
+ *
+ * Its single job: convince a Gulf merchant that one sentence becomes a real
+ * shop, and get them to press one button.
+ *
+ * The hero is the argument, not a decoration of it. This product's actual
+ * claim — the one Shopify does not make and the one the whole codebase is
+ * built around — is that a store is written in two directions at once. So the
+ * hero is the prompt itself, set at display size in English reading left to
+ * right, then mirrored across an axis into Arabic reading right to left. The
+ * `dir` attributes are real, not styling: the page demonstrates the thing it
+ * is selling.
+ *
+ * Everything below that is deliberately quiet. One bold moment, executed
+ * properly, beats five competing ones.
+ *
+ * Server component, no client JavaScript: the sequence is CSS keyframes.
  */
+
+/** The example prompt, in both scripts. Kept together so they stay a pair. */
+const PROMPT = {
+  en: "a luxury oud & perfume store for the UAE",
+  ar: "متجر عطور وعود فاخر لدولة الإمارات",
+};
+
+/** What one prompt produces. Not a feature list — the literal output. */
+const OUTPUT = [
+  ["Theme", "Palette, type, corner radius"],
+  ["Hero", "Headline, subhead, call to action"],
+  ["Categories", "Oud · Perfume · Bukhoor · Gifts"],
+  ["Products", "Eight, priced in fils"],
+  ["Pages", "Home, About, Contact"],
+  ["Direction", "RTL and Arabic type when you ask in Arabic"],
+] as const;
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-oud text-sand">
-      {/* `flex-wrap` rather than a hamburger: three items wrap onto a second
-          line cleanly at 320px, and a menu nobody needs is a menu to maintain. */}
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 sm:px-6">
-        <span className="text-lg font-bold text-gold sm:text-xl">
-          دُكّانِفاي · Dukkanify
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-8">
+        <span className="flex items-baseline gap-3">
+          <span className="font-display text-lg font-semibold tracking-tight text-sand">
+            Dukkanify
+          </span>
+          <span lang="ar" dir="rtl" className="font-kufi text-lg text-pistachio">
+            دُكّانِفاي
+          </span>
         </span>
-        <nav className="flex items-center gap-4 text-sm text-sand/80 sm:gap-6">
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
+        <nav className="flex items-center gap-5 font-mono text-xs uppercase tracking-widest text-pistachio">
+          <a href="#output" className="hover:text-sand">
+            Output
+          </a>
+          <a href="#how" className="hover:text-sand">
+            How
+          </a>
           <Button asChild variant="gold" size="sm">
-            <Link href="/dashboard">Dashboard</Link>
+            <Link href="/dashboard">Create a store</Link>
           </Button>
         </nav>
       </header>
 
-      <section className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-24">
-        <p className="mb-4 text-xs uppercase tracking-[0.2em] text-gold/80 sm:text-sm sm:tracking-[0.3em]">
-          AI Commerce, Emirati soul
+      {/* ── The signature: one sentence, both directions ─────────────── */}
+      <section className="mx-auto max-w-5xl px-5 pb-20 pt-10 sm:px-8 sm:pb-28 sm:pt-16">
+        <p
+          className="rise font-mono text-xs uppercase tracking-[0.25em] text-pistachio"
+          style={{ animationDelay: "0ms" }}
+        >
+          You write
         </p>
-        {/* Steps up rather than down: 48px on a 320px screen leaves barely two
-            words per line, so the headline starts at 36px and grows. */}
-        <h1 className="text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">
-          Describe your shop.
-          <br />
-          <span className="text-gold">We build the store.</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-xl text-base text-sand/80 sm:text-lg">
-          Type a sentence like “a luxury oud & perfume store for the UAE.” Dukkanify
-          generates a live, editable, Arabic-first storefront — theme, products, pages and
-          all — in seconds.
+
+        <p
+          dir="ltr"
+          className="rise mt-5 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-sand sm:text-5xl lg:text-6xl"
+          style={{ animationDelay: "120ms" }}
+        >
+          “{PROMPT.en}”
+          <span aria-hidden="true" className="caret ms-1 text-gold">
+            ▌
+          </span>
         </p>
-        {/* Two large buttons do not fit side by side under ~380px. */}
-        <div className="mt-10 flex flex-wrap justify-center gap-4">
+
+        {/* The axis. The page turns around here, and so does the reading. */}
+        <div
+          className="draw my-8 h-px w-full bg-pistachio/40 sm:my-10"
+          style={{ animationDelay: "620ms" }}
+          aria-hidden="true"
+        />
+
+        <p
+          lang="ar"
+          dir="rtl"
+          className="rise text-end font-kufi text-[1.75rem] leading-[1.5] text-pistachio sm:text-4xl lg:text-5xl"
+          style={{ animationDelay: "820ms" }}
+        >
+          «{PROMPT.ar}»
+        </p>
+
+        <div
+          className="rise mt-12 flex flex-wrap items-center gap-4"
+          style={{ animationDelay: "1000ms" }}
+        >
           <Button asChild variant="gold" size="lg">
-            {/* Routes through the dashboard rather than straight at the OAuth
-                endpoint, so an install without Google credentials lands on the
-                sign-in screen that knows what is actually available. */}
-            <Link href="/dashboard">Get started</Link>
+            {/* Through the dashboard rather than straight at the OAuth endpoint,
+                so an install without Google credentials lands on the sign-in
+                screen that knows what is actually available. */}
+            <Link href="/dashboard">Create a store</Link>
           </Button>
           <Button
             asChild
             size="lg"
             variant="outline"
-            className="border-gold/40 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+            className="border-pistachio/30 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
           >
-            <Link href="/builder">Try the builder</Link>
+            <Link href="/builder">Watch one build</Link>
           </Button>
+          <p className="font-mono text-xs text-pistachio/70">
+            No card. Runs on a mock model if you have no key.
+          </p>
         </div>
       </section>
 
-      <section id="how" className="border-t border-sand/10 px-4 py-16 sm:px-6 sm:py-20">
-        <div className="mx-auto grid max-w-5xl gap-8 sm:grid-cols-3">
-          {[
-            ["1 · Describe", "Write a prompt in English or Arabic."],
-            ["2 · Generate", "AI produces a validated store definition."],
-            ["3 · Edit & publish", "Tweak copy, colours and go live."],
-          ].map(([title, body]) => (
-            <div key={title} className="rounded-lg border border-sand/10 p-6">
-              <h3 className="text-lg font-semibold text-gold">{title}</h3>
-              <p className="mt-2 text-sand/70">{body}</p>
-            </div>
-          ))}
+      {/* ── What the sentence produces ───────────────────────────────── */}
+      <section
+        id="output"
+        className="border-t border-pistachio/15 bg-ink px-5 py-16 sm:px-8 sm:py-20"
+      >
+        <div className="mx-auto max-w-5xl">
+          <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-pistachio">
+            You get
+          </h2>
+          <dl className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+            {OUTPUT.map(([term, detail]) => (
+              <div key={term} className="border-t border-pistachio/20 pt-4">
+                <dt className="font-display text-lg font-semibold text-sand">{term}</dt>
+                <dd className="mt-1 text-sm leading-relaxed text-sand/65">{detail}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
-      <section id="features" className="px-4 py-16 sm:px-6 sm:py-20">
-        <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2">
-          {[
-            [
-              "Arabic-first & RTL",
-              "Generate native Arabic storefronts with proper right-to-left layout.",
-            ],
-            [
-              "Validated, not hallucinated",
-              "The AI emits typed data checked against a strict schema — never arbitrary code.",
-            ],
-            [
-              "Live inline editing",
-              "Change titles, colours and copy with instant preview and undo/redo.",
-            ],
-            ["Version history", "Every save is an immutable snapshot you can restore."],
-          ].map(([title, body]) => (
-            <div key={title} className="rounded-lg border border-sand/10 p-6">
-              <h3 className="text-lg font-semibold">{title}</h3>
-              <p className="mt-2 text-sand/70">{body}</p>
-            </div>
-          ))}
+      {/* ── The claim a technical reader will want tested ────────────── */}
+      <section id="how" className="px-5 py-16 sm:px-8 sm:py-24">
+        <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+          <div>
+            <h2 className="font-display text-2xl font-semibold leading-snug text-sand sm:text-3xl">
+              The model never writes your shop. It writes the{" "}
+              <span className="text-gold">data</span>.
+            </h2>
+            <p className="mt-5 max-w-prose leading-relaxed text-sand/70">
+              Every generation returns one typed object — palette, eight products, three
+              pages — checked against a schema before anything is stored. Output that
+              fails gets one chance to correct itself, then it is refused.
+            </p>
+            <p className="mt-4 max-w-prose leading-relaxed text-sand/70">
+              Nothing the model produces is ever executed or rendered as markup, so a
+              storefront is the same every time it loads, every edit is undoable, and
+              every save is a version you can go back to.
+            </p>
+          </div>
+
+          {/* A well, not a card: the pipeline recessed into the ground. */}
+          <figure className="rounded border border-pistachio/20 bg-ink p-5 sm:p-6">
+            <figcaption className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio">
+              One generation
+            </figcaption>
+            <ol className="mt-5 space-y-3 font-mono text-[13px] leading-relaxed text-sand/80">
+              <li>your sentence</li>
+              <li className="text-pistachio">↓ the model answers with JSON</li>
+              <li>checked against the schema</li>
+              <li className="text-pistachio">↓ once, if it failed</li>
+              <li>stored, rendered, yours to edit</li>
+            </ol>
+            <p className="mt-5 border-t border-pistachio/20 pt-4 text-xs leading-relaxed text-sand/50">
+              The same schema is imported by the server that validates it and the renderer
+              that draws it, so the two cannot disagree.
+            </p>
+          </figure>
         </div>
       </section>
 
-      <footer className="border-t border-sand/10 px-6 py-8 text-center text-sm text-sand/50">
-        © {new Date().getFullYear()} Dukkanify · Dubai, UAE
+      <footer className="border-t border-pistachio/15 px-5 py-10 text-center sm:px-8">
+        <p className="font-mono text-xs tracking-wide text-pistachio/60">
+          Dukkanify · Dubai
+        </p>
       </footer>
     </div>
   );

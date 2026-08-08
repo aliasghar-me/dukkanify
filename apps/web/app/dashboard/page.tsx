@@ -96,7 +96,7 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div
-        className="grid min-h-screen place-items-center text-neutral-500"
+        className="grid min-h-screen place-items-center text-muted-foreground"
         role="status"
         aria-live="polite"
       >
@@ -112,9 +112,9 @@ export default function DashboardPage() {
           <h1 className="text-2xl font-bold text-oud">
             We couldn&apos;t load your stores
           </h1>
-          <p className="mt-3 text-neutral-600">{failure.message}</p>
+          <p className="mt-3 text-muted-foreground">{failure.message}</p>
           {failure.requestId && (
-            <p className="mt-4 font-mono text-xs text-neutral-400">
+            <p className="mt-4 font-mono text-xs text-muted-foreground/70">
               Reference: {failure.requestId}
             </p>
           )}
@@ -130,10 +130,20 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-sand">
-      <header className="border-b bg-white px-4 py-4 sm:px-6">
+      {/* The green band from the landing page carries through, so signing in
+          does not feel like arriving at a different product. */}
+      <header className="bg-oud px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
-          <span className="font-bold text-oud">Dukkanify</span>
-          <a href={logoutUrl} className="text-sm text-neutral-500">
+          <span className="flex items-baseline gap-2.5">
+            <span className="font-display font-semibold text-sand">Dukkanify</span>
+            <span lang="ar" dir="rtl" className="font-kufi text-sm text-pistachio">
+              دُكّانِفاي
+            </span>
+          </span>
+          <a
+            href={logoutUrl}
+            className="font-mono text-xs uppercase tracking-widest text-pistachio hover:text-sand"
+          >
             Log out
           </a>
         </div>
@@ -142,7 +152,7 @@ export default function DashboardPage() {
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
         {/* A long first name and the CTA do not share a 320px line. */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold text-oud sm:text-3xl">
+          <h1 className="font-display text-2xl font-semibold text-oud sm:text-3xl">
             Welcome {user.name.split(" ")[0]}
           </h1>
           <Button asChild variant="gold">
@@ -151,11 +161,11 @@ export default function DashboardPage() {
         </div>
 
         <section className="mt-10">
-          <h2 className="mb-4 text-sm uppercase tracking-widest text-neutral-500">
+          <h2 className="mb-4 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
             Your stores
           </h2>
           {stores.length === 0 ? (
-            <div className="rounded-lg border border-dashed p-10 text-center text-neutral-500">
+            <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
               No stores yet. Click “Create Store” to generate your first one.
             </div>
           ) : (
@@ -270,7 +280,12 @@ function SignIn({
   return (
     <div className="grid min-h-screen place-items-center bg-oud px-6 text-sand">
       <div className="w-full max-w-sm text-center">
-        <h1 className="text-2xl font-bold text-gold">Sign in to Dukkanify</h1>
+        <p lang="ar" dir="rtl" className="font-kufi text-2xl text-pistachio">
+          دُكّانِفاي
+        </p>
+        <h1 className="mt-2 font-display text-2xl font-semibold text-sand">
+          Sign in to Dukkanify
+        </h1>
 
         {showGoogle && (
           <Button asChild variant="gold" size="lg" className="mt-6 w-full">
@@ -285,7 +300,7 @@ function SignIn({
               disabled={busy}
               size="lg"
               variant="outline"
-              className="mt-3 w-full border-sand/25 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+              className="mt-3 w-full border-pistachio/30 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
             >
               {busy ? "Signing in…" : "Continue as demo user"}
             </Button>

@@ -27,11 +27,11 @@ export default function GlobalError({
     <main className="grid min-h-screen place-items-center bg-sand px-6">
       <div className="max-w-md text-center">
         <h1 className="text-2xl font-bold text-oud">Something went wrong</h1>
-        <p className="mt-3 text-neutral-600">
+        <p className="mt-3 text-muted-foreground">
           We hit an unexpected problem loading this page. Trying again usually works.
         </p>
         {error.digest && (
-          <p className="mt-4 font-mono text-xs text-neutral-400">
+          <p className="mt-4 font-mono text-xs text-muted-foreground/70">
             Reference: {error.digest}
           </p>
         )}

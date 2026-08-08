@@ -43,19 +43,25 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
       {/* ── Control panel ─────────────────────────────────────────── */}
       <aside className="space-y-6 border-b bg-oud p-4 text-sand sm:p-6 lg:border-b-0 lg:border-r">
         <div>
-          <h1 className="text-xl font-bold text-gold">Dukkanify Builder</h1>
-          <p className="mt-1 text-sm text-sand/70">
+          {/* Saffron is the action colour and is spent on buttons, so the
+              heading is set in plaster and carries its weight typographically. */}
+          <h1 className="font-display text-xl font-semibold text-sand">
+            Dukkanify Builder
+          </h1>
+          <p className="mt-1 text-sm text-sand/65">
             Describe your shop. The AI produces a validated store; you edit it live.
           </p>
         </div>
 
         <div className="space-y-2">
-          <label className="text-xs uppercase tracking-widest text-sand/60">Prompt</label>
+          <label className="font-mono text-xs uppercase tracking-[0.2em] text-pistachio">
+            Prompt
+          </label>
           <Textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             rows={5}
-            className="border-sand/20 bg-sand/10 text-sand placeholder:text-sand/40"
+            className="border-pistachio/25 bg-sand/10 text-sand placeholder:text-sand/40"
           />
           <div className="flex gap-2 text-sm">
             {(["en-AE", "ar-AE"] as const).map((l) => (
@@ -67,7 +73,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                 className={
                   builder.locale === l
                     ? ""
-                    : "border-sand/20 bg-transparent text-sand/70 hover:bg-sand/10 hover:text-sand"
+                    : "border-pistachio/25 bg-transparent text-sand/70 hover:bg-sand/10 hover:text-sand"
                 }
               >
                 {l === "en-AE" ? "English" : "العربية"}
@@ -95,7 +101,10 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
         )}
 
         {builder.error && (
-          <p role="alert" className="rounded bg-red-500/20 p-2 text-sm text-red-200">
+          <p
+            role="alert"
+            className="rounded border border-rose-300/40 bg-rose-400/10 p-2 text-sm text-rose-100"
+          >
             {builder.error}
           </p>
         )}
@@ -118,7 +127,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                 onClick={builder.undo}
                 disabled={!builder.canUndo}
                 variant="outline"
-                className="flex-1 border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+                className="flex-1 border-pistachio/25 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
               >
                 Undo
               </Button>
@@ -126,7 +135,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                 onClick={builder.redo}
                 disabled={!builder.canRedo}
                 variant="outline"
-                className="flex-1 border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+                className="flex-1 border-pistachio/25 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
               >
                 Redo
               </Button>
@@ -179,7 +188,10 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
       </aside>
 
       {/* ── Live preview ──────────────────────────────────────────── */}
-      <main className="overflow-auto bg-neutral-100">
+      {/* A dark stage rather than a light one: the preview is a storefront with
+          its own background, and setting it against the deepest tone in the
+          palette makes it read as a screen the merchant is looking at. */}
+      <main className="overflow-auto bg-ink">
         {store ? (
           <StoreRenderer
             store={store}
@@ -190,8 +202,8 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
             onNavigate={builder.setPageSlug}
           />
         ) : (
-          <div className="flex h-full min-h-[40vh] items-center justify-center p-8 text-center text-neutral-400">
-            Your generated storefront will appear here.
+          <div className="flex h-full min-h-[40vh] items-center justify-center p-8 text-center font-mono text-sm text-pistachio/60">
+            Your storefront appears here.
           </div>
         )}
       </main>

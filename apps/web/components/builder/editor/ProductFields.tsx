@@ -25,7 +25,10 @@ export function ProductFields({
   return (
     <Group label={`Products (${store.products.length})`}>
       {store.products.map((product, i) => (
-        <div key={i} className="border-t border-sand/10 pt-3 first:border-0 first:pt-0">
+        <div
+          key={i}
+          className="border-t border-pistachio/15 pt-3 first:border-0 first:pt-0"
+        >
           <Field
             label="Name"
             value={product.name}

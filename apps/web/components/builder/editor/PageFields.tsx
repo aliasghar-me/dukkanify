@@ -67,7 +67,7 @@ export function PageFields({
       />
 
       {page.sections.map((section, i) => (
-        <div key={i} className="border-t border-sand/10 pt-3">
+        <div key={i} className="border-t border-pistachio/15 pt-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-[11px] uppercase tracking-widest text-sand/40">
               {section.type}
@@ -82,7 +82,7 @@ export function PageFields({
                   regeneration.unavailableReason !== undefined
                 }
                 onClick={() => regeneration.onRegenerate(i)}
-                className="h-6 border-sand/20 bg-transparent px-2 text-[11px] text-sand/70 hover:bg-sand/10 hover:text-sand"
+                className="h-6 border-pistachio/25 bg-transparent px-2 text-[11px] text-sand/70 hover:bg-sand/10 hover:text-sand"
               >
                 {regeneration.busyIndex === i ? "Rewriting…" : "Rewrite with AI"}
               </Button>

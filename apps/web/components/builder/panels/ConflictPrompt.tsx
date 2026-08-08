@@ -21,13 +21,13 @@ export function ConflictPrompt({
   onReload: () => void;
   onOverwrite: () => void;
 }) {
+  // Saffron, the same colour as every call to action in the product. A conflict
+  // is not an error to read past — it is a decision being asked for, so it
+  // wears the colour that means "act".
   return (
-    <div
-      role="alert"
-      className="space-y-3 rounded-md border border-amber-400/40 bg-amber-400/10 p-3"
-    >
-      <p className="text-sm text-amber-100">{message}</p>
-      <p className="text-xs text-amber-100/70">
+    <div role="alert" className="space-y-3 rounded border border-gold/50 bg-gold/10 p-3">
+      <p className="text-sm text-sand">{message}</p>
+      <p className="text-xs text-sand/70">
         Reload to take the other version and lose your unsaved edits, or overwrite to keep
         yours. The version you replace stays in history either way.
       </p>
@@ -37,7 +37,7 @@ export function ConflictPrompt({
           disabled={busy}
           size="sm"
           variant="outline"
-          className="flex-1 border-sand/20 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+          className="flex-1 border-pistachio/30 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
         >
           Reload theirs
         </Button>
