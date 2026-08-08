@@ -13,7 +13,7 @@ import { JwtAuthGuard } from "./jwt-auth.guard";
 import { GoogleAuthGuard } from "./google-auth.guard";
 import { CurrentUser } from "./current-user.decorator";
 import type { AuthUser } from "./jwt.strategy";
-import { isDevLoginEnabled } from "./auth.config";
+import { isDevLoginEnabled, isGoogleOAuthConfigured } from "./auth.config";
 import { SESSION_COOKIE } from "../common/config/session";
 import { env, sessionCookieOptions } from "../common/config/env";
 import { MetricsService } from "../common/observability/metrics.service";
@@ -24,6 +24,23 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly metrics: MetricsService,
   ) {}
+
+  /**
+   * Which sign-in methods this deployment can actually complete.
+   *
+   * The web app asks before rendering the sign-in screen, so it never offers a
+   * button that is guaranteed to fail. Without this it showed "Continue with
+   * Google" unconditionally, and an install with no OAuth credentials — the
+   * documented default — dead-ended on a 503 with no other way in.
+   *
+   * Deliberately public and boolean-only: it reveals no configuration values,
+   * and an unauthenticated caller learning that Google sign-in exists is
+   * evident from the login page anyway.
+   */
+  @Get("providers")
+  providers(): { google: boolean; devLogin: boolean } {
+    return { google: isGoogleOAuthConfigured(), devLogin: isDevLoginEnabled() };
+  }
 
   /** Kicks off the Google OAuth flow. */
   @Get("google")

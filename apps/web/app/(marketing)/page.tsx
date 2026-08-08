@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { authUrl } from "@/lib/env";
 
 /**
  * High-converting landing page. Server component (no client JS) with an
@@ -36,7 +35,10 @@ export default function LandingPage() {
         </p>
         <div className="mt-10 flex justify-center gap-4">
           <Button asChild variant="gold" size="lg">
-            <a href={authUrl}>Continue with Google</a>
+            {/* Routes through the dashboard rather than straight at the OAuth
+                endpoint, so an install without Google credentials lands on the
+                sign-in screen that knows what is actually available. */}
+            <Link href="/dashboard">Get started</Link>
           </Button>
           <Button
             asChild

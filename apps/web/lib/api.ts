@@ -108,6 +108,24 @@ export function getMe(): Promise<AuthUser> {
   return api<AuthUser>("/auth/me");
 }
 
+/** Which sign-in methods this deployment can actually complete. */
+export interface AuthProviders {
+  google: boolean;
+  devLogin: boolean;
+}
+
+export function getAuthProviders(): Promise<AuthProviders> {
+  return api<AuthProviders>("/auth/providers");
+}
+
+/**
+ * Local-development sign-in as the seeded demo user. Only offered when
+ * `getAuthProviders()` reports it available; the route 404s otherwise.
+ */
+export function devLogin(): Promise<AuthUser> {
+  return api<AuthUser>("/auth/dev-login", { method: "POST" });
+}
+
 export interface StoreSummary {
   id: string;
   name: string;

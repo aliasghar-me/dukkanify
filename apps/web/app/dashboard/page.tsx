@@ -4,10 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ApiError,
+  devLogin,
+  getAuthProviders,
   getMe,
   listStores,
   authUrl,
   logoutUrl,
+  type AuthProviders,
   type AuthUser,
   type StoreSummary,
 } from "@/lib/api";
@@ -25,6 +28,8 @@ export default function DashboardPage() {
   const [stores, setStores] = useState<StoreSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<ApiError | null>(null);
+  /** Which sign-in methods this deployment can complete. Null until known. */
+  const [providers, setProviders] = useState<AuthProviders | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -40,6 +45,10 @@ export default function DashboardPage() {
       // user round a loop that can never succeed.
       if (error instanceof ApiError && error.isUnauthenticated) {
         setUser(null);
+        // Only needed on the signed-out path, and a failure here must not
+        // replace the sign-in screen with an error — it just means we fall
+        // back to offering Google.
+        setProviders(await getAuthProviders().catch(() => null));
       } else {
         setFailure(
           error instanceof ApiError
@@ -89,18 +98,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (!user) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-oud text-sand">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-gold">Sign in to Dukkanify</h1>
-          <Button asChild variant="gold" size="lg" className="mt-6">
-            <a href={authUrl}>Continue with Google</a>
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (!user) return <SignIn providers={providers} onSignedIn={load} />;
 
   return (
     <div className="min-h-screen bg-sand">
@@ -176,6 +174,84 @@ export default function DashboardPage() {
           )}
         </section>
       </main>
+    </div>
+  );
+}
+
+/**
+ * Sign-in screen.
+ *
+ * It offers only the methods the API reports it can complete. Previously it
+ * showed "Continue with Google" unconditionally, so the documented default
+ * install — which ships without OAuth credentials — dead-ended on a 503 with no
+ * other way in.
+ */
+function SignIn({
+  providers,
+  onSignedIn,
+}: {
+  providers: AuthProviders | null;
+  onSignedIn: () => void | Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Until the probe answers, assume Google — it is the real method, and showing
+  // nothing would look broken.
+  const showGoogle = providers?.google ?? true;
+  const showDevLogin = providers?.devLogin ?? false;
+
+  async function signInAsDemoUser() {
+    setBusy(true);
+    setError(null);
+    try {
+      await devLogin();
+      await onSignedIn();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not sign in.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid min-h-screen place-items-center bg-oud px-6 text-sand">
+      <div className="w-full max-w-sm text-center">
+        <h1 className="text-2xl font-bold text-gold">Sign in to Dukkanify</h1>
+
+        {showGoogle && (
+          <Button asChild variant="gold" size="lg" className="mt-6 w-full">
+            <a href={authUrl}>Continue with Google</a>
+          </Button>
+        )}
+
+        {showDevLogin && (
+          <>
+            <Button
+              onClick={() => void signInAsDemoUser()}
+              disabled={busy}
+              size="lg"
+              variant="outline"
+              className="mt-3 w-full border-sand/25 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
+            >
+              {busy ? "Signing in…" : "Continue as demo user"}
+            </Button>
+            <p className="mt-3 text-xs text-sand/50">
+              Development sign-in, enabled by ENABLE_DEV_LOGIN. Not available in
+              production.
+            </p>
+          </>
+        )}
+
+        {!showGoogle && !showDevLogin && (
+          <p className="mt-6 text-sm text-sand/70">
+            No sign-in method is configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
+            in .env, or ENABLE_DEV_LOGIN=true for local development.
+          </p>
+        )}
+
+        {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
+      </div>
     </div>
   );
 }
