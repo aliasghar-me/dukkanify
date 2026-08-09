@@ -52,12 +52,18 @@ export default function LandingPage() {
           </span>
         </span>
         <nav className="flex items-center gap-5 font-mono text-xs uppercase tracking-widest text-pistachio">
-          <a href="#output" className="hover:text-sand">
+          <a href="#output" className="hidden hover:text-sand sm:inline">
             Output
           </a>
-          <a href="#how" className="hover:text-sand">
+          <a href="#how" className="hidden hover:text-sand sm:inline">
             How
           </a>
+          {/* A returning merchant needs a way back in that is not phrased as
+              starting something new. Quiet by design — saffron stays on the one
+              action the page is actually asking a visitor to take. */}
+          <Link href="/dashboard" className="hover:text-sand">
+            Log in
+          </Link>
           <Button asChild variant="gold" size="sm">
             <Link href="/dashboard">Create a store</Link>
           </Button>

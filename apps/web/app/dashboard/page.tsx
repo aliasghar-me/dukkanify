@@ -286,6 +286,13 @@ function SignIn({
         <h1 className="mt-2 font-display text-2xl font-semibold text-sand">
           Sign in to Dukkanify
         </h1>
+        {/* There is no separate sign-up because there is no separate account to
+            create: the first Google login upserts the user. Saying so is better
+            than adding a second button that would do exactly the same thing —
+            people look for "sign up" and conclude it is missing. */}
+        <p className="mt-2 text-sm text-sand/60">
+          New here? Signing in creates your account.
+        </p>
 
         {showGoogle && (
           <Button asChild variant="gold" size="lg" className="mt-6 w-full">
