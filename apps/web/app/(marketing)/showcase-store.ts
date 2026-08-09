@@ -105,3 +105,93 @@ export const SHOWCASE_STORE: StoreDefinition = {
     },
   ],
 };
+
+/**
+ * The same house, in Arabic.
+ *
+ * The landing page renders one demo storefront, and it used to be this store's
+ * English version regardless of the language the visitor had chosen — so an
+ * Arabic page carried an English shop as its main image and read as
+ * unfinished. A store carries its own language by design, which is exactly why
+ * the *choice of store* has to follow the interface.
+ *
+ * It is also the better argument: a page claiming to build Arabic-first
+ * storefronts should be showing one.
+ */
+export const SHOWCASE_STORE_AR: StoreDefinition = {
+  ...SHOWCASE_STORE,
+  name: "نور",
+  slug: "noor-fragrance-ar",
+  description: "عطور مصنوعة يدويًا، من دفء العود وأناقة الورد وروح الجزيرة الحديثة.",
+  locale: "ar-AE",
+  direction: "rtl",
+  theme: {
+    ...SHOWCASE_STORE.theme,
+    // Playfair has no Arabic glyphs; an Arabic store set in it renders as
+    // browser fallback. The same rule the generation pipeline enforces.
+    typography: { headingFont: "Cairo", bodyFont: "Tajawal" },
+  },
+  products: [
+    ["عود ملكي", 28900, "العود", "عود كمبودي معتّق مع الزعفران والعنبر الدافئ."],
+    ["وردة الصحراء", 24900, "العطور", "ورد طائفي على أرز جاف وفلفل وردي."],
+    ["مجلس نوار", 31900, "العود", "عود مدخّن وشاي أسود ولمسة من الجلد."],
+    ["ليالي العنبر", 27900, "العطور", "عنبر راتنجي مع حبة الفانيليا والتونكا."],
+    ["عود الشمس", 34900, "العود", "افتتاحية حمضية مشرقة على قلب من العود."],
+    ["مسك أبيض", 22900, "العطور", "مسك ناعم مع زهر البرتقال ونقاء القطن."],
+    ["طقم الهدايا التراثي", 39900, "الهدايا", "ثلاثة عطور مميزة في علبة مصنوعة يدويًا."],
+    ["المجموعة الكاملة", 54900, "الهدايا", "كل عطور الدار، مهيأة للإهداء."],
+  ].map(([name, priceMinor, category, description], i) => ({
+    name: name as string,
+    description: description as string,
+    priceMinor: priceMinor as number,
+    category: category as string,
+    imageSeed: `noor-ar-${i}`,
+  })),
+  pages: [
+    {
+      type: "home",
+      title: "الرئيسية",
+      slug: "home",
+      sections: [
+        {
+          type: "hero",
+          headline: "اكتشف عبير الخليج",
+          subheadline: "عطور مصنوعة يدويًا، من دفء العود وأناقة الورد.",
+          ctaLabel: "تصفح المجموعة",
+        },
+        {
+          type: "categories",
+          title: "تسوق حسب الفئة",
+          categories: ["العود", "العطور", "الهدايا"],
+        },
+        { type: "products", title: "المجموعة" },
+      ],
+    },
+    {
+      type: "about",
+      title: "قصتنا",
+      slug: "about",
+      sections: [
+        {
+          type: "richText",
+          title: "قصتنا",
+          body: "بدأت نور في ورشة صغيرة بديرة، تمزج العطور يدويًا لعائلة توارثت هذه الحرفة على مدى ثلاثة أجيال.",
+        },
+      ],
+    },
+    {
+      type: "contact",
+      title: "تواصل معنا",
+      slug: "contact",
+      sections: [
+        {
+          type: "contact",
+          title: "زر الأتيليه",
+          email: "hello@noor.ae",
+          phone: "+971 4 555 0110",
+          address: "برج الصقر التجاري، شارع الشيخ زايد، دبي",
+        },
+      ],
+    },
+  ],
+};

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { getUiLocale } from "@/lib/i18n/locale";
+import { DICTIONARIES, type TranslationKey } from "@/lib/i18n/dictionaries";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
-import { SHOWCASE_STORE } from "./showcase-store";
+import { SHOWCASE_STORE, SHOWCASE_STORE_AR } from "./showcase-store";
 
 /**
  * The landing page.
@@ -23,49 +26,69 @@ import { SHOWCASE_STORE } from "./showcase-store";
  * Server component, no client JavaScript: the sequence is CSS keyframes.
  */
 
-/** The example prompt, in both scripts. Kept together so they stay a pair. */
-const PROMPT = {
-  en: "a luxury oud & perfume store for the UAE",
-  ar: "متجر عطور وعود فاخر لدولة الإمارات",
-};
-
-/** What one prompt produces. Not a feature list — the literal output. */
+/**
+ * What one prompt produces. Not a feature list — the literal output.
+ *
+ * Keys rather than strings: this list is read in whichever language the
+ * visitor chose, and the categories line no longer names oud and bukhoor,
+ * because the builder generates ten trades and this page should not imply one.
+ */
 const OUTPUT = [
-  ["Theme", "Palette, type, corner radius"],
-  ["Hero", "Headline, subhead, call to action"],
-  ["Categories", "Oud · Perfume · Bukhoor · Gifts"],
-  ["Products", "Eight, priced in fils"],
-  ["Pages", "Home, About, Contact"],
-  ["Direction", "RTL and Arabic type when you ask in Arabic"],
-] as const;
+  ["marketing.outTheme", "marketing.outThemeDesc"],
+  ["marketing.outHero", "marketing.outHeroDesc"],
+  ["marketing.outCategories", "marketing.outCategoriesDesc"],
+  ["marketing.outProducts", "marketing.outProductsDesc"],
+  ["marketing.outPages", "marketing.outPagesDesc"],
+  ["marketing.outDirection", "marketing.outDirectionDesc"],
+] as const satisfies ReadonlyArray<readonly [TranslationKey, TranslationKey]>;
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const locale = await getUiLocale();
+  const t = (key: TranslationKey) => DICTIONARIES[locale][key];
+  // The demo shop follows the interface: an English page showing an Arabic
+  // store (or the reverse) reads as a page that forgot to finish translating.
+  const showcase = locale === "ar" ? SHOWCASE_STORE_AR : SHOWCASE_STORE;
+
   return (
     <div className="min-h-screen bg-oud text-sand">
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-8">
-        <span className="flex items-baseline gap-3">
-          <span className="font-display text-lg font-semibold tracking-tight text-sand">
-            Dukkanify
-          </span>
-          <span lang="ar" dir="rtl" className="font-kufi text-lg text-pistachio">
-            دُكّانِفاي
-          </span>
-        </span>
-        <nav className="flex items-center gap-5 font-mono text-xs uppercase tracking-widest text-pistachio">
-          <a href="#output" className="hidden hover:text-sand sm:inline">
-            Output
-          </a>
+        {/* One wordmark, in the language being read. It used to set both forms
+            side by side, which showed off the bilingual typography and left
+            every visitor reading half a brand. The Kufi is still here — it is
+            simply what "Dukkanify" looks like in Arabic. */}
+        <Link href="/" className="flex items-baseline gap-3">
+          {locale === "ar" ? (
+            <span className="font-kufi text-xl text-sand">{t("nav.brand")}</span>
+          ) : (
+            <span className="font-display text-lg font-semibold tracking-tight text-sand">
+              {t("nav.brand")}
+            </span>
+          )}
+        </Link>
+
+        <nav
+          aria-label="Main"
+          className="flex items-center gap-4 font-mono text-xs uppercase tracking-widest text-pistachio"
+        >
           <a href="#how" className="hidden hover:text-sand sm:inline">
-            How
+            {t("nav.howItWorks")}
           </a>
+          <a href="#output" className="hidden hover:text-sand sm:inline">
+            {t("nav.showcase")}
+          </a>
+
+          <div className="text-pistachio">
+            <LanguageSwitcher compact />
+          </div>
+
           {/* A returning merchant needs a way back in that is not phrased as
               starting something new. Quiet by design — saffron stays on the one
               action the page is actually asking a visitor to take. */}
           <Link href="/dashboard" className="hover:text-sand">
-            Log in
+            {t("nav.login")}
           </Link>
           <Button asChild variant="gold" size="sm">
-            <Link href="/dashboard">Create a store</Link>
+            <Link href="/dashboard">{t("nav.createStore")}</Link>
           </Button>
         </nav>
       </header>
@@ -76,15 +99,18 @@ export default function LandingPage() {
           className="rise font-mono text-xs uppercase tracking-[0.25em] text-pistachio"
           style={{ animationDelay: "0ms" }}
         >
-          You write
+          {t("marketing.youWrite")}
         </p>
 
         <p
-          dir="ltr"
-          className="rise mt-5 font-display text-[2rem] font-semibold leading-[1.1] tracking-tight text-sand sm:text-5xl lg:text-6xl"
+          className={`rise mt-5 font-semibold leading-[1.1] tracking-tight text-sand ${
+            locale === "ar"
+              ? "text-[1.75rem] leading-[1.5] sm:text-4xl lg:text-5xl"
+              : "font-display text-[2rem] sm:text-5xl lg:text-6xl"
+          }`}
           style={{ animationDelay: "120ms" }}
         >
-          “{PROMPT.en}”
+          “{t("marketing.examplePrompt")}”
           {/* A rule, not a glyph. `▌` at display size renders as a solid block
               the width of a character and reads as a broken font rather than a
               cursor — caught by looking at it. */}
@@ -101,20 +127,15 @@ export default function LandingPage() {
           aria-hidden="true"
         />
 
-        {/* Body Arabic, not Kufi. Reem Kufi at display size renders as a wide,
-            low-contrast band that reads as ornament — precisely the decorative
-            motif this identity is supposed to avoid. The point of the mirror is
-            that it is the *same sentence*, so it is set to be read: same weight
-            class as the English, one step down in size and brightness. The
-            guillemets are gone because they orphaned onto their own line at
-            375px. */}
+        {/* This was the same sentence again in the other script — the page's
+            signature, and the reason the interface read as bilingual. One
+            language now, so the rule leads into what the sentence *produces*
+            instead of into a translation of itself. */}
         <p
-          lang="ar"
-          dir="rtl"
-          className="rise text-end text-[1.5rem] leading-[1.7] text-sand/85 sm:text-3xl lg:text-4xl"
+          className="rise font-mono text-xs uppercase tracking-[0.25em] text-pistachio"
           style={{ animationDelay: "820ms" }}
         >
-          {PROMPT.ar}
+          {t("marketing.weBuild")}
         </p>
 
         <div
@@ -125,7 +146,7 @@ export default function LandingPage() {
             {/* Through the dashboard rather than straight at the OAuth endpoint,
                 so an install without Google credentials lands on the sign-in
                 screen that knows what is actually available. */}
-            <Link href="/dashboard">Create a store</Link>
+            <Link href="/dashboard">{t("nav.createStore")}</Link>
           </Button>
           <Button
             asChild
@@ -133,11 +154,9 @@ export default function LandingPage() {
             variant="outline"
             className="border-pistachio/30 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
           >
-            <Link href="/builder">Watch one build</Link>
+            <Link href="/builder">{t("marketing.watchBuild")}</Link>
           </Button>
-          <p className="font-mono text-xs text-pistachio/70">
-            No card. Runs on a mock model if you have no key.
-          </p>
+          <p className="font-mono text-xs text-pistachio/70">{t("marketing.noCard")}</p>
         </div>
       </section>
 
@@ -157,10 +176,10 @@ export default function LandingPage() {
               id="result"
               className="font-mono text-xs uppercase tracking-[0.25em] text-pistachio"
             >
-              Seconds later
+              {t("marketing.secondsLater")}
             </h2>
             <p className="font-mono text-xs text-pistachio/60">
-              Theme · 8 products · 3 pages · all editable
+              {t("marketing.storeSummary")}
             </p>
           </div>
         </div>
@@ -177,7 +196,7 @@ export default function LandingPage() {
           <div className="overflow-hidden rounded border border-pistachio/25 bg-white">
             <div className="h-[430px] w-[504px] overflow-hidden sm:h-[560px] sm:w-[696px] lg:h-[700px] lg:w-[936px]">
               <div className="w-[1200px] origin-top-left scale-[0.42] sm:scale-[0.58] lg:scale-[0.78]">
-                <StoreRenderer store={SHOWCASE_STORE} />
+                <StoreRenderer store={showcase} />
               </div>
             </div>
           </div>
@@ -191,13 +210,15 @@ export default function LandingPage() {
       >
         <div className="mx-auto max-w-5xl">
           <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-pistachio">
-            You get
+            {t("marketing.youGet")}
           </h2>
           <dl className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {OUTPUT.map(([term, detail]) => (
               <div key={term} className="border-t border-pistachio/20 pt-4">
-                <dt className="font-display text-lg font-semibold text-sand">{term}</dt>
-                <dd className="mt-1 text-sm leading-relaxed text-sand/65">{detail}</dd>
+                <dt className="font-display text-lg font-semibold text-sand">
+                  {t(term)}
+                </dt>
+                <dd className="mt-1 text-sm leading-relaxed text-sand/65">{t(detail)}</dd>
               </div>
             ))}
           </dl>
@@ -209,36 +230,31 @@ export default function LandingPage() {
         <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
           <div>
             <h2 className="font-display text-2xl font-semibold leading-snug text-sand sm:text-3xl">
-              The model never writes your shop. It writes the{" "}
-              <span className="text-gold">data</span>.
+              {t("marketing.claimTitle")}{" "}
+              <span className="text-gold">{t("marketing.claimTitleAccent")}</span>.
             </h2>
             <p className="mt-5 max-w-prose leading-relaxed text-sand/70">
-              Every generation returns one typed object — palette, eight products, three
-              pages — checked against a schema before anything is stored. Output that
-              fails gets one chance to correct itself, then it is refused.
+              {t("marketing.claimBody1")}
             </p>
             <p className="mt-4 max-w-prose leading-relaxed text-sand/70">
-              Nothing the model produces is ever executed or rendered as markup, so a
-              storefront is the same every time it loads, every edit is undoable, and
-              every save is a version you can go back to.
+              {t("marketing.claimBody2")}
             </p>
           </div>
 
           {/* A well, not a card: the pipeline recessed into the ground. */}
           <figure className="rounded border border-pistachio/20 bg-ink p-5 sm:p-6">
             <figcaption className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio">
-              One generation
+              {t("marketing.pipelineTitle")}
             </figcaption>
             <ol className="mt-5 space-y-3 font-mono text-[13px] leading-relaxed text-sand/80">
-              <li>your sentence</li>
-              <li className="text-pistachio">↓ the model answers with JSON</li>
-              <li>checked against the schema</li>
-              <li className="text-pistachio">↓ once, if it failed</li>
-              <li>stored, rendered, yours to edit</li>
+              <li>{t("marketing.pipeline1")}</li>
+              <li className="text-pistachio">{t("marketing.pipeline2")}</li>
+              <li>{t("marketing.pipeline3")}</li>
+              <li className="text-pistachio">{t("marketing.pipeline4")}</li>
+              <li>{t("marketing.pipeline5")}</li>
             </ol>
             <p className="mt-5 border-t border-pistachio/20 pt-4 text-xs leading-relaxed text-sand/50">
-              The same schema is imported by the server that validates it and the renderer
-              that draws it, so the two cannot disagree.
+              {t("marketing.pipelineNote")}
             </p>
           </figure>
         </div>
@@ -246,7 +262,7 @@ export default function LandingPage() {
 
       <footer className="border-t border-pistachio/15 px-5 py-10 text-center sm:px-8">
         <p className="font-mono text-xs tracking-wide text-pistachio/60">
-          Dukkanify · Dubai
+          {t("marketing.footer")}
         </p>
       </footer>
     </div>
