@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { StoreRenderer } from "@/components/storefront/StoreRenderer";
+import { SHOWCASE_STORE } from "./showcase-store";
 
 /**
  * The landing page.
@@ -130,6 +132,49 @@ export default function LandingPage() {
           <p className="font-mono text-xs text-pistachio/70">
             No card. Runs on a mock model if you have no key.
           </p>
+        </div>
+      </section>
+
+      {/* ── The answer: the shop that sentence produced ───────────────
+          Not a screenshot and not a mockup — the same StoreRenderer the
+          builder preview and the public storefront use, fed a typed
+          StoreDefinition. The page's claim is demonstrated rather than
+          asserted, and if the renderer regresses, this regresses with it.
+
+          Full-bleed and edge-anchored: the storefront runs off the right of
+          the viewport the way a real window would, so it reads as a live
+          artefact sitting in the page rather than an image centred in a card. */}
+      <section aria-labelledby="result" className="relative">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <div className="flex flex-wrap items-baseline justify-between gap-4 border-t border-pistachio/20 pt-6">
+            <h2
+              id="result"
+              className="font-mono text-xs uppercase tracking-[0.25em] text-pistachio"
+            >
+              Seconds later
+            </h2>
+            <p className="font-mono text-xs text-pistachio/60">
+              Theme · 8 products · 3 pages · all editable
+            </p>
+          </div>
+        </div>
+
+        {/* The frame is a window, not a card: one hairline, no shadow stack,
+            and the content is clipped rather than padded.
+
+            A transformed element keeps its *unscaled* layout size, so the frame
+            has to be told the post-scale width explicitly or it reserves the
+            full 1200px and leaves dead space beside the content. Each width
+            below is 1200 x its own scale; the heights end just past a full row
+            of products so the crop reads as a window rather than a mistake. */}
+        <div className="mx-auto mt-8 w-fit max-w-full px-5 sm:px-8">
+          <div className="overflow-hidden rounded border border-pistachio/25 bg-white">
+            <div className="h-[430px] w-[504px] overflow-hidden sm:h-[560px] sm:w-[696px] lg:h-[700px] lg:w-[936px]">
+              <div className="w-[1200px] origin-top-left scale-[0.42] sm:scale-[0.58] lg:scale-[0.78]">
+                <StoreRenderer store={SHOWCASE_STORE} />
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
