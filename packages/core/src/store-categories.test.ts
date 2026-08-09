@@ -41,23 +41,27 @@ describe("platform categories", () => {
   it("covers the trades the brief names", () => {
     const names = STORE_CATEGORIES.map((c) => c.name).join(" | ");
     for (const trade of [
-      "Fashion",
-      "Beauty",
-      "Food",
-      "Wellness",
-      "Electronics",
-      "Home",
-      "Jewelry",
-      "Sports",
-      "Gifts",
-      "Services",
+      "Fashion & Clothing",
+      "Beauty & Skincare",
+      "Perfume & Fragrance",
+      "Food & Beverages",
+      "Electronics & Gadgets",
+      "Home & Furniture",
+      "Jewelry & Accessories",
+      "Sports & Fitness",
+      "Kids & Toys",
+      "Automotive",
     ]) {
       expect(names).toContain(trade);
     }
   });
 
   it("looks up by id and refuses an unknown one", () => {
-    expect(storeCategoryById("beauty")?.name).toBe("Beauty & Personal Care");
+    expect(storeCategoryById("beauty")?.name).toBe("Beauty & Skincare");
+    // "wellness", "gifts" and "services" were platform categories in an earlier
+    // revision of the brief and are not any more; an id that used to be valid
+    // must fail like any other unknown one.
+    expect(storeCategoryById("wellness")).toBeUndefined();
     expect(storeCategoryById("perfume")).toBeUndefined();
   });
 });
