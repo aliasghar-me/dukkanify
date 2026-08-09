@@ -84,7 +84,17 @@ export class GoogleCallbackGuard extends ConfiguredGoogleGuard {
 
     // Single-use, and cleared on failure too: leaving a rejected token in place
     // lets an attacker keep retrying it against the same browser.
-    res.clearCookie(OAUTH_STATE_COOKIE, sessionCookieOptions(config));
+    //
+    // Cleared through the *same* helper that set it. A browser only removes a
+    // cookie when path, domain, secure and sameSite all match, and this cookie
+    // downgrades SameSite=Strict to Lax so it survives the redirect back from
+    // Google. Clearing it with the session cookie's raw options therefore left
+    // it in place under COOKIE_SAMESITE=strict, and the single-use guarantee
+    // died silently — the same class of mismatch documented on `logout`.
+    res.clearCookie(
+      OAUTH_STATE_COOKIE,
+      oauthStateCookieOptions(sessionCookieOptions(config)),
+    );
 
     if (!result.ok) throw new OAuthStateInvalidError(result.reason);
 
