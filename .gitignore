@@ -34,3 +34,6 @@ coverage/
 
 # next.js generated types
 next-env.d.ts
+
+# Production secrets, filled in on the VPS.
+.env.production

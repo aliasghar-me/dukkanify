@@ -1,0 +1,19 @@
+# Build context hygiene. Anything here either bloats the image, breaks the
+# build by shadowing what the Dockerfile installs, or must never leave the
+# machine at all.
+node_modules
+**/node_modules
+.next
+**/.next
+dist
+**/dist
+.git
+.github
+docs
+*.log
+
+# Secrets. .env is gitignored, but the Docker context ignores git entirely,
+# so it has to be excluded here too or it lands in a layer.
+.env
+.env.*
+!.env.example

@@ -1,0 +1,116 @@
+# Production stack. Everything the VPS runs, in one file.
+#
+# Caddy is NOT here: the VPS already runs it for other applications, so it stays
+# on the host and proxies to the loopback ports published below. Putting a
+# second reverse proxy in this file would fight the one that already works.
+#
+# Secrets come from .env.production, which is gitignored. See
+# .env.production.example for the names.
+
+name: dukkanify
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # Bound to loopback, never 0.0.0.0. The database is reachable from the
+    # other containers over the compose network and from the host for a manual
+    # psql — and from nowhere else, whatever the VPS firewall happens to allow.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+    ports:
+      - "127.0.0.1:4000:4000"
+    # Starting the API before Postgres accepts connections produces a crash
+    # loop that looks like a code fault. Wait for healthy, not merely started.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # One-shot migration runner, not part of `up`.
+  #
+  # The runtime API image deliberately has dev dependencies stripped, so it has
+  # no Prisma CLI — the right trade for the long-running container, but it
+  # means migrations need somewhere else to run. This uses the build stage,
+  # which already has the CLI and the schema, and exits when it is done.
+  #
+  # `migrate deploy` only: it applies pending migrations and never rewrites
+  # history or drops data, which is the difference between it and `migrate dev`
+  # or `migrate reset`. Run with:
+  #   docker compose -f docker-compose.prod.yml --profile migrate run --rm migrate
+  migrate:
+    profiles: ["migrate"]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: build
+    env_file: .env.production
+    working_dir: /repo/apps/api
+    command: >
+      pnpm exec prisma migrate deploy --schema=prisma/schema.prisma
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Build-time, not runtime — Next inlines it. Changing this needs a
+        # rebuild, not a restart.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      # Server-side fetches go over the compose network. The browser still uses
+      # the public URL baked in at build time; the web *server* cannot, because
+      # inside this container `localhost` is itself and the public hostname
+      # would hairpin back out through Caddy. Runtime, so no rebuild to change.
+      API_INTERNAL_URL: http://api:4000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  # Named, so `docker compose down` and a redeploy do not take the data with
+  # them. Only `docker compose down -v` removes it, which no deploy path runs.
+  pgdata:
+  redisdata:
