@@ -94,7 +94,21 @@ export class PromptService {
       "   Prices are positive integers in minor units: 79.00 => 7900.",
       "   Every one must be a thing this business would really sell, with a name",
       "   a customer would recognise. No 'Product 1'.",
-      `3. Draw categories from this vocabulary where sensible: ${CULTURAL_CATEGORIES.join(", ")}.`,
+      // Rules 5 and 6 are only jointly satisfiable if the products span at
+      // least two categories: the section needs two, and no listed category
+      // may be empty. A jewellery store that filed all eight products under
+      // "Accessories" could satisfy neither, and failed both attempts.
+      "   Spread them across AT LEAST 2 categories — three or four is typical.",
+      // Was "draw categories from this vocabulary". That was written when the
+      // product only generated UAE fragrance stores, and it became a cage once
+      // there were ten trades and eleven markets: for a gold house in Riyadh
+      // the list offers only "Accessories" and "Gifts", so the model filed all
+      // eight products under one heading and could not then satisfy rules 5
+      // and 6. It is a hint for Arab-market stores now, not a checklist.
+      "3. Name the categories this trade actually uses. For an Arab-market",
+      `   store these often fit: ${CULTURAL_CATEGORIES.join(", ")}.`,
+      "   Use them when they are the right words and ignore them when they are",
+      "   not — a gold jeweller shelves Rings and Necklaces, not Bukhoor.",
       "4. Pages must be exactly: one home, one about, one contact.",
       // The categories clause is here because a real generation omitted it: the
       // model tagged all eight products with the merchant's categories and then

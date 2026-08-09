@@ -185,3 +185,14 @@ describe("PromptService — market inference", () => {
     expect(system).toContain("Cultural context for this store");
   });
 });
+
+describe("PromptService — jointly satisfiable category rules", () => {
+  it("asks for products spanning at least two categories", () => {
+    // Without this the rules contradict each other: the section needs two
+    // categories, none of them may be empty, and a store that files all eight
+    // products under one heading can satisfy neither. That combination failed
+    // three generations in a row before the rule was added.
+    const system = prompts.buildSystemPrompt(defaultCulturalContext());
+    expect(system).toContain("AT LEAST 2 categories");
+  });
+});
