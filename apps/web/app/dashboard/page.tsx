@@ -299,18 +299,12 @@ function SignIn({
             >
               {busy ? t("auth.signingIn") : t("auth.continueAsDemo")}
             </Button>
-            <p className="mt-3 text-xs text-sand/50">
-              Development sign-in, enabled by ENABLE_DEV_LOGIN. Not available in
-              production.
-            </p>
+            <p className="mt-3 text-xs text-sand/50">{t("auth.devNote")}</p>
           </>
         )}
 
         {!showGoogle && !showDevLogin && (
-          <p className="mt-6 text-sm text-sand/70">
-            No sign-in method is configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
-            in .env, or ENABLE_DEV_LOGIN=true for local development.
-          </p>
+          <p className="mt-6 text-sm text-sand/70">{t("auth.noMethod")}</p>
         )}
 
         {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
