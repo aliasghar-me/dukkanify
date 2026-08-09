@@ -4,7 +4,7 @@ import { AuthGuard } from "@nestjs/passport";
 import type { Request, Response } from "express";
 import { isGoogleOAuthConfigured } from "./auth.config";
 import { env, sessionCookieOptions } from "../common/config/env";
-import { OAuthStateInvalidError } from "./auth.errors";
+import { OAuthExchangeFailedError, OAuthStateInvalidError } from "./auth.errors";
 import {
   OAUTH_STATE_COOKIE,
   createOAuthState,
@@ -105,5 +105,25 @@ export class GoogleCallbackGuard extends ConfiguredGoogleGuard {
     if (!result.ok) throw new OAuthStateInvalidError(result.reason);
 
     return super.canActivate(context);
+  }
+
+  /**
+   * Passport hands every outcome of the exchange through here. Anything that is
+   * not a user becomes a domain error, so the filter can answer with a status
+   * that means something instead of letting a provider exception escape as 500.
+   */
+  override handleRequest<TUser = unknown>(
+    err: unknown,
+    user: TUser | false,
+    _info: unknown,
+  ): TUser {
+    if (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new OAuthExchangeFailedError(detail);
+    }
+    // Passport can decline without throwing — no error and no user. Falling
+    // through here would mint a session cookie for `undefined`.
+    if (!user) throw new OAuthExchangeFailedError("no user returned by provider");
+    return user;
   }
 }

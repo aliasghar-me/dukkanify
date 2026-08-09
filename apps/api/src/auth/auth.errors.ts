@@ -20,3 +20,23 @@ export class OAuthStateInvalidError extends AppError {
     });
   }
 }
+
+/**
+ * Google accepted the state but the authorization code could not be exchanged.
+ *
+ * Ordinary, not exceptional: the code is single-use and short-lived, so
+ * refreshing the callback URL or returning to a stale tab both arrive at Google
+ * with a spent code. Passport surfaces that as a `TokenError`, which used to
+ * propagate unrecognised and become a flat 500 — a merchant reading "500"
+ * concludes the site is broken rather than that they should sign in again.
+ *
+ * 403 to match every other refusal on this callback, with the provider's own
+ * wording kept in the log context where the rest of our diagnostics live.
+ */
+export class OAuthExchangeFailedError extends AppError {
+  constructor(detail: string) {
+    super("forbidden", "That sign-in link has expired. Please start again.", {
+      context: { stage: "token_exchange", detail },
+    });
+  }
+}
