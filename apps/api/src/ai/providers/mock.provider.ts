@@ -1,5 +1,11 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { slugify, type StoreDefinition, CULTURAL_CATEGORIES } from "@dukkanify/core";
+import {
+  slugify,
+  SectionSchema,
+  type SectionDef,
+  type StoreDefinition,
+  CULTURAL_CATEGORIES,
+} from "@dukkanify/core";
 import type { AiCompletionRequest, AiProvider } from "./ai-provider.interface";
 
 /**
@@ -16,10 +22,40 @@ export class MockProvider implements AiProvider {
 
   async complete(req: AiCompletionRequest): Promise<string> {
     this.logger.debug("Serving deterministic mock completion");
+
+    // The mock must answer the question it was asked. There are two prompts in
+    // this system — a whole store, and one section in place — and returning a
+    // store to the section path fails validation on the missing discriminator,
+    // which made section regeneration impossible under AI_PROVIDER=mock: the
+    // documented default for local dev, CI and demos.
+    const current = this.sectionFrom(req.user);
+    if (current) return JSON.stringify(reviseSection(current));
+
     const isArabic = /ar-AE|arabic|عرب/i.test(req.user);
     const brand = this.brandFrom(req.user);
     const store = this.buildStore(brand, isArabic);
     return JSON.stringify(store);
+  }
+
+  /**
+   * The section a revision prompt is asking about, or null for a store prompt.
+   *
+   * Read from the section embedded in the user prompt rather than from wording
+   * in the system prompt: the JSON is the part that has to be there for the
+   * request to make sense at all, so keying off it keeps the mock working if
+   * the prompt's prose is reworded.
+   */
+  private sectionFrom(user: string): SectionDef | null {
+    const start = user.indexOf("{");
+    const end = user.lastIndexOf("}");
+    if (start === -1 || end <= start) return null;
+
+    try {
+      const parsed = SectionSchema.safeParse(JSON.parse(user.slice(start, end + 1)));
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
   }
 
   private brandFrom(prompt: string): string {
@@ -129,4 +165,52 @@ export class MockProvider implements AiProvider {
       ],
     };
   }
+}
+
+/**
+ * A deterministically "rewritten" section of the same type.
+ *
+ * The type is preserved because that is the contract the section path enforces,
+ * and every rewritten string stays inside the schema's length bounds — a mock
+ * that emits invalid output would make the repair path look broken rather than
+ * the mock. The text visibly changes so a caller can tell a revision happened.
+ */
+function reviseSection(section: SectionDef): SectionDef {
+  switch (section.type) {
+    case "hero":
+      return {
+        ...section,
+        headline: revise(section.headline, 120),
+        subheadline: revise(section.subheadline, 240),
+      };
+    case "categories":
+    case "products":
+      return { ...section, title: revise(section.title, 80) };
+    case "richText":
+      return {
+        ...section,
+        title: revise(section.title, 80),
+        body: revise(section.body, 2000),
+      };
+    case "contact":
+      return { ...section, title: revise(section.title, 80) };
+    case "testimonials":
+      return {
+        ...section,
+        title: revise(section.title, 80),
+        items: section.items.map((t) => ({ ...t, quote: revise(t.quote, 300) })),
+      };
+    default: {
+      // Exhaustive: a new variant in the contract is a compile error here, so
+      // the mock cannot silently stop covering a section type.
+      const exhaustive: never = section;
+      return exhaustive;
+    }
+  }
+}
+
+/** Prefixes a marker without breaching the field's maximum length. */
+function revise(text: string, max: number): string {
+  const revised = `Refined — ${text}`;
+  return revised.length <= max ? revised : revised.slice(0, max);
 }
