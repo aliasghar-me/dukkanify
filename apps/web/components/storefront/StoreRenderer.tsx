@@ -407,8 +407,13 @@ export function StoreRenderer({
         ) : null;
       })}
 
+      {/* The last English on an Arabic storefront was here. "Dukkanify" stays
+          in Latin because it is a brand name; the words around it are copy and
+          a shopper should not meet them in the wrong language. */}
       <footer className="px-6 py-8 text-center text-xs opacity-60">
-        © {store.name} — built with Dukkanify
+        {store.direction === "rtl"
+          ? `© ${store.name} — صُنع بواسطة Dukkanify`
+          : `© ${store.name} — built with Dukkanify`}
       </footer>
     </div>
   );

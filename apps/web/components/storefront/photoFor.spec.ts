@@ -171,3 +171,40 @@ describe("catalogue integrity", () => {
     }
   });
 });
+
+describe("Arabic categories resolve to photographs", () => {
+  it.each([
+    ["العود", "oud"],
+    ["عود", "oud"],
+    ["العطور", "perfume"],
+    ["البخور", "bukhoor"],
+    ["الهدايا", "gift"],
+    ["المجوهرات", "jewellery"],
+    ["القهوة", "coffee"],
+  ])("maps %j to %j", (category, subject) => {
+    // The normaliser stripped every non-[a-z] character, so an Arabic category
+    // reduced to an empty string and every product on an Arabic storefront
+    // fell through to the gradient — the storefront looked unfinished in one
+    // language and finished in the other.
+    expect(subjectFor(category)).toBe(subject);
+  });
+
+  it("finds the head noun at the front, where Arabic puts it", () => {
+    // English puts it last ("Luxury Water Gifts" is about gifts); Arabic puts
+    // it first. Both orders are tried.
+    expect(subjectFor("عطور فاخرة")).toBe("perfume");
+  });
+
+  it("still reads English head-last", () => {
+    expect(subjectFor("Luxury Water Gifts")).toBe("gift");
+  });
+
+  it("gives an Arabic grid real photographs rather than gradients", () => {
+    const grid = [
+      { category: "العود", imageSeed: "a" },
+      { category: "العطور", imageSeed: "b" },
+      { category: "البخور", imageSeed: "c" },
+    ];
+    expect(assignPhotos(grid).every((p) => typeof p === "string")).toBe(true);
+  });
+});

@@ -38,6 +38,41 @@ const SYNONYMS: Record<string, string> = {
   fragrance: "perfume",
   fragrances: "perfume",
   attar: "perfume",
+  // Arabic synonyms. Written without the definite article where possible,
+  // since subjectFor also tries each word with "ال" stripped.
+  عود: "oud",
+  عطر: "perfume",
+  عطور: "perfume",
+  بخور: "bukhoor",
+  هدايا: "gift",
+  هدية: "gift",
+  مجوهرات: "jewellery",
+  ذهب: "jewellery",
+  خواتم: "ring",
+  خاتم: "ring",
+  قلادة: "necklace",
+  عقد: "necklace",
+  أساور: "bracelet",
+  ساعات: "watch",
+  حقائب: "bag",
+  عباية: "dress",
+  عبايات: "dress",
+  فساتين: "dress",
+  ملابس: "clothing",
+  أوشحة: "scarf",
+  قهوة: "coffee",
+  شاي: "tea",
+  شوكولاتة: "chocolate",
+  عسل: "honey",
+  توابل: "spice",
+  بشرة: "skincare",
+  عناية: "skincare",
+  صابون: "soap",
+  شموع: "candle",
+  زهور: "flower",
+  ورود: "flower",
+  جلد: "leather",
+  فخار: "ceramic",
   cologne: "perfume",
   agarwood: "oud",
   incense: "bukhoor",
@@ -98,21 +133,35 @@ const SYNONYMS: Record<string, string> = {
 export function subjectFor(category: string): string | null {
   const words = category
     .toLowerCase()
-    .replace(/[^a-z\s]/g, " ")
+    // Arabic is kept, not stripped. The class was [^a-z\s], so an Arabic
+    // category reduced to an empty string and every product on an Arabic
+    // storefront fell through to the gradient.
+    .replace(/[^a-z\u0600-\u06FF\s]/g, " ")
     .split(/\s+/)
-    .filter((w) => w.length > 2 && !FILLER.has(w));
+    .filter((w) => w.length > 1 && !FILLER.has(w));
 
-  // Last word first: English puts the head noun at the end, so "Glass Bottle
-  // Collection" is about bottles and "Luxury Water Gifts" is about gifts.
-  for (const word of [...words].reverse()) {
-    const resolved = SYNONYMS[word] ?? word;
-    if (PHOTO_CATALOGUE[resolved]?.length) return resolved;
+  // Last word first, then first word: English puts the head noun at the end
+  // ("Luxury Water Gifts" is about gifts), Arabic puts it at the front
+  // ("عطور فاخرة" is about perfume). Trying both costs nothing and neither
+  // order is right for both languages.
+  for (const word of [...[...words].reverse(), ...words]) {
+    for (const form of arabicForms(word)) {
+      const resolved = SYNONYMS[form] ?? form;
+      if (PHOTO_CATALOGUE[resolved]?.length) return resolved;
 
-    const singular = resolved.replace(/s$/, "");
-    const viaSingular = SYNONYMS[singular] ?? singular;
-    if (PHOTO_CATALOGUE[viaSingular]?.length) return viaSingular;
+      const singular = resolved.replace(/s$/, "");
+      const viaSingular = SYNONYMS[singular] ?? singular;
+      if (PHOTO_CATALOGUE[viaSingular]?.length) return viaSingular;
+    }
   }
   return null;
+}
+
+/** A word, plus the same word without its Arabic definite article. */
+function arabicForms(word: string): string[] {
+  return word.startsWith("\u0627\u0644") && word.length > 4
+    ? [word, word.slice(2)]
+    : [word];
 }
 
 /**
