@@ -17,7 +17,6 @@
 export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
   perfume: [
     "https://cdn.stocksnap.io/img-thumbs/960w/0BZ1W3NNQK.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/KFMR70XLYS.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/CV6AI5T3K5.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/N4U1VUOPNX.jpg",
   ],
@@ -32,11 +31,7 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/42CUBCQ192.jpg",
   ],
   gift: [
-    "https://cdn.stocksnap.io/img-thumbs/960w/KBGJKIUPDH.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/PXJKQ8OFB8.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/MVXFOGU8DF.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/7SYGJMUNPI.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/T3XYE4ZFWJ.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/RIJZFSTJNH.jpg",
   ],
   jewellery: [
@@ -59,7 +54,6 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/HTOTME2TTP.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/E06445EA2B.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/B3FWPBJURM.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/I0WT02XXYU.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/O5USQD0F3M.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/ILP6CFYHQI.jpg",
   ],
@@ -104,8 +98,6 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/BKSLYECRJN.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/WMA6XJ29UW.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/JFR5ISZCFB.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/YCET0OQVGZ.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/VWSTFMADAL.jpg",
   ],
   coffee: [
     "https://cdn.stocksnap.io/img-thumbs/960w/X2JNLNHCT9.jpg",
@@ -119,17 +111,6 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/YGNEZY5VY9.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/0ZS74TCOME.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/WWTGXASFHS.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/LEJ7HJ5BEA.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/OO7XQL3Q9C.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/B5RV44M0DN.jpg",
-  ],
-  date: [
-    "https://cdn.stocksnap.io/img-thumbs/960w/UMIOY6CVUM.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/MLKTKQ3YYF.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/DEQLZPT7JI.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/IQRRLWJ8CP.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/2S9UCLX4CZ.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/VEISF6VTPZ.jpg",
   ],
   chocolate: [
     "https://cdn.stocksnap.io/img-thumbs/960w/7LZI1C9X75.jpg",
@@ -137,7 +118,6 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/Z7A3GBMGOX.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/9BD568520F.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/QONQWUGHON.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/NDI2OD0TQO.jpg",
   ],
   honey: [
     "https://cdn.stocksnap.io/img-thumbs/960w/97LJAKWL36.jpg",
@@ -172,21 +152,13 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/D3901L7G93.jpg",
   ],
   candle: [
-    "https://cdn.stocksnap.io/img-thumbs/960w/QYNAQQNLS8.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/EZ95OEOSLM.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/W1MD6OXURG.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/NXJ0DEK459.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/OVEFAJUOXU.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/IB1L0U71X9.jpg",
   ],
-  water: [
-    "https://cdn.stocksnap.io/img-thumbs/960w/EBUJNKRBLV.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/A9BJ0ZOQ0W.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/CCF37A44AB.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/000C0CBDBC.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/REA43MQXPO.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/2NE1DQZZTL.jpg",
-  ],
+  water: ["https://cdn.stocksnap.io/img-thumbs/960w/EBUJNKRBLV.jpg"],
   ceramic: [
     "https://cdn.stocksnap.io/img-thumbs/960w/SWDR6XR7YS.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/UO4VC2M9HP.jpg",

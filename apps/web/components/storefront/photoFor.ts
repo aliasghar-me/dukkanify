@@ -78,7 +78,6 @@ const SYNONYMS: Record<string, string> = {
   gifts: "gift",
   gifting: "gift",
   hamper: "gift",
-  dates: "date",
   pottery: "ceramic",
   ceramics: "ceramic",
   candles: "candle",
@@ -142,7 +141,8 @@ export function photoFor(category: string, seed: string): string | null {
   const subject = subjectFor(category);
   if (!subject) return null;
 
-  const photos = PHOTO_CATALOGUE[subject]!;
+  const photos = PHOTO_CATALOGUE[subject];
+  if (!photos || photos.length === 0) return null;
   return photos[hash(seed) % photos.length] ?? null;
 }
 
@@ -175,7 +175,12 @@ export function assignPhotos(
   const assigned: (string | null)[] = products.map(() => null);
 
   for (const [subject, indices] of bySubject) {
-    const photos = PHOTO_CATALOGUE[subject]!;
+    // Not asserted non-null: pruning the catalogue is a routine edit, and the
+    // assertion turned "this subject has no usable photographs" into a crash
+    // on every storefront that sold one. Absent means gradient, which is what
+    // the fallback exists for.
+    const photos = PHOTO_CATALOGUE[subject];
+    if (!photos || photos.length === 0) continue;
     const first = products[indices[0]!]!;
     const offset = hash(first.imageSeed);
 

@@ -3,19 +3,25 @@ import { assignPhotos, photoFor, subjectFor } from "./photoFor";
 import { PHOTO_CATALOGUE } from "./photo-catalogue";
 
 /**
- * The eight products GPT-4o actually generated for the water-store prompt.
- * Five share the "water" subject, and under the previous per-product hash four
- * of those five landed on the same photograph — a grid of identical bottles.
+ * An eight-product grid where five share one subject.
+ *
+ * This is the shape of the original regression: under the previous
+ * per-product hash, four of five same-subject products landed on the same
+ * photograph and the grid read as broken. It was written against the water
+ * store GPT-4o generated at the time; it moved to rings when the water pool
+ * was pruned down to a single usable photograph, because the property under
+ * test is "one subject, no repeats while the pool allows it" and that needs a
+ * pool deeper than the group.
  */
-const WATER_STORE = [
-  { category: "Premium Water", imageSeed: "crystal-spring-premium" },
-  { category: "Mineral Water", imageSeed: "desert-oasis-mineral" },
-  { category: "Alkaline Water", imageSeed: "al-amal-alkaline" },
-  { category: "Sparkling Water", imageSeed: "emirates-sparkling" },
-  { category: "Luxury Water Gifts", imageSeed: "royal-gift-set" },
-  { category: "Corporate Water", imageSeed: "corporate-prestige-pack" },
-  { category: "Luxury Water Gifts", imageSeed: "luxury-springs-collection" },
-  { category: "Alkaline Water", imageSeed: "arabesque-alkaline-blend" },
+const ONE_SUBJECT_GRID = [
+  { category: "Rings", imageSeed: "crystal-solitaire" },
+  { category: "Rings", imageSeed: "desert-oasis-band" },
+  { category: "Rings", imageSeed: "al-amal-eternity" },
+  { category: "Rings", imageSeed: "emirates-signet" },
+  { category: "Necklaces", imageSeed: "royal-gift-set" },
+  { category: "Bracelets", imageSeed: "corporate-prestige-pack" },
+  { category: "Necklaces", imageSeed: "luxury-collection" },
+  { category: "Rings", imageSeed: "arabesque-blend" },
 ];
 
 /**
@@ -40,11 +46,28 @@ describe("subject matching", () => {
     ["Still Water", "water"],
     ["Sparkling Water", "water"],
     ["Glass Bottles", "water"],
-    ["Dates", "date"],
     ["Cleansers", "skincare"],
     ["Gift Boxes", "gift"],
   ])("maps the generated category %j to %j", (category, subject) => {
     expect(subjectFor(category)).toBe(subject);
+  });
+
+  it("no longer claims to have photographs of dates", () => {
+    // "date" was removed outright. Every photograph filed under it turned out
+    // to be the other sense of the word — a calendar, couples at dinner, a man
+    // pouring wine — none of them the fruit, and the last of those is not
+    // something to put on an Emirati storefront. A gradient is the honest
+    // answer until real date photography is curated.
+    expect(subjectFor("Dates")).toBeNull();
+    expect(photoFor("Dates", "seed-1")).toBeNull();
+  });
+
+  it("returns a gradient rather than crashing on a subject with no photographs", () => {
+    // The lookup used a non-null assertion, so pruning a subject to empty
+    // turned every storefront selling it into a runtime crash. Pruning the
+    // catalogue is routine; crashing on it must not be.
+    const grid = [{ category: "Dates", imageSeed: "a" }];
+    expect(assignPhotos(grid)).toEqual([null]);
   });
 
   it("reads the head noun, not the adjective", () => {
@@ -87,36 +110,36 @@ describe("photo selection", () => {
 });
 
 describe("assignPhotos — distribution across a grid", () => {
-  it("gives every water product a different photograph", () => {
-    // The regression: four of these five were identical. The water pool holds
-    // six, so five distinct photographs is achievable and must happen.
-    const photos = assignPhotos(WATER_STORE);
-    const waterPhotos = [0, 1, 2, 3, 5].map((i) => photos[i]);
+  it("gives every product in one subject a different photograph", () => {
+    // The regression: four of five same-subject products were identical.
+    const photos = assignPhotos(ONE_SUBJECT_GRID);
+    const rings = [0, 1, 2, 3, 7].map((i) => photos[i]);
 
-    expect(new Set(waterPhotos).size).toBe(5);
+    expect(new Set(rings).size).toBe(5);
   });
 
   it("never repeats until a subject's pool is exhausted", () => {
-    // Nine products, one subject, a pool of six: exactly three repeats, and
-    // only because there is nothing else to show.
+    // More products than photographs: repeats only once there is nothing else
+    // to show. The expected count is read from the catalogue rather than
+    // written down, so curating the pool does not falsify the test.
     const products = Array.from({ length: 9 }, (_, i) => ({
-      category: "Mineral Water",
-      imageSeed: `bottle-${i}`,
+      category: "Rings",
+      imageSeed: `ring-${i}`,
     }));
     const photos = assignPhotos(products);
-    const pool = PHOTO_CATALOGUE.water!.length;
+    const pool = PHOTO_CATALOGUE.ring!.length;
 
     expect(new Set(photos).size).toBe(Math.min(pool, products.length));
   });
 
   it("is stable across calls", () => {
     // The grid must not reshuffle between renders.
-    expect(assignPhotos(WATER_STORE)).toEqual(assignPhotos(WATER_STORE));
+    expect(assignPhotos(ONE_SUBJECT_GRID)).toEqual(assignPhotos(ONE_SUBJECT_GRID));
   });
 
   it("gives two stores of the same trade different opening photographs", () => {
-    const other = WATER_STORE.map((p, i) => ({ ...p, imageSeed: `other-${i}` }));
-    expect(assignPhotos(WATER_STORE)[0]).not.toBe(assignPhotos(other)[0]);
+    const other = ONE_SUBJECT_GRID.map((p, i) => ({ ...p, imageSeed: `other-${i}` }));
+    expect(assignPhotos(ONE_SUBJECT_GRID)[0]).not.toBe(assignPhotos(other)[0]);
   });
 
   it("returns null for products whose subject is unknown", () => {
@@ -129,7 +152,7 @@ describe("assignPhotos — distribution across a grid", () => {
   });
 
   it("returns one entry per product, in order", () => {
-    expect(assignPhotos(WATER_STORE)).toHaveLength(WATER_STORE.length);
+    expect(assignPhotos(ONE_SUBJECT_GRID)).toHaveLength(ONE_SUBJECT_GRID.length);
     expect(assignPhotos([])).toEqual([]);
   });
 });
