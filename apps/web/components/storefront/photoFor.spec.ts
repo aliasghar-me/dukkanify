@@ -1,6 +1,22 @@
 import { describe, it, expect } from "vitest";
-import { photoFor, subjectFor } from "./photoFor";
+import { assignPhotos, photoFor, subjectFor } from "./photoFor";
 import { PHOTO_CATALOGUE } from "./photo-catalogue";
+
+/**
+ * The eight products GPT-4o actually generated for the water-store prompt.
+ * Five share the "water" subject, and under the previous per-product hash four
+ * of those five landed on the same photograph — a grid of identical bottles.
+ */
+const WATER_STORE = [
+  { category: "Premium Water", imageSeed: "crystal-spring-premium" },
+  { category: "Mineral Water", imageSeed: "desert-oasis-mineral" },
+  { category: "Alkaline Water", imageSeed: "al-amal-alkaline" },
+  { category: "Sparkling Water", imageSeed: "emirates-sparkling" },
+  { category: "Luxury Water Gifts", imageSeed: "royal-gift-set" },
+  { category: "Corporate Water", imageSeed: "corporate-prestige-pack" },
+  { category: "Luxury Water Gifts", imageSeed: "luxury-springs-collection" },
+  { category: "Alkaline Water", imageSeed: "arabesque-alkaline-blend" },
+];
 
 /**
  * The lookup, not the network.
@@ -67,6 +83,54 @@ describe("photo selection", () => {
     const url = photoFor("Necklaces", "x-7");
     expect(url).not.toBeNull();
     expect(all.has(url!)).toBe(true);
+  });
+});
+
+describe("assignPhotos — distribution across a grid", () => {
+  it("gives every water product a different photograph", () => {
+    // The regression: four of these five were identical. The water pool holds
+    // six, so five distinct photographs is achievable and must happen.
+    const photos = assignPhotos(WATER_STORE);
+    const waterPhotos = [0, 1, 2, 3, 5].map((i) => photos[i]);
+
+    expect(new Set(waterPhotos).size).toBe(5);
+  });
+
+  it("never repeats until a subject's pool is exhausted", () => {
+    // Nine products, one subject, a pool of six: exactly three repeats, and
+    // only because there is nothing else to show.
+    const products = Array.from({ length: 9 }, (_, i) => ({
+      category: "Mineral Water",
+      imageSeed: `bottle-${i}`,
+    }));
+    const photos = assignPhotos(products);
+    const pool = PHOTO_CATALOGUE.water!.length;
+
+    expect(new Set(photos).size).toBe(Math.min(pool, products.length));
+  });
+
+  it("is stable across calls", () => {
+    // The grid must not reshuffle between renders.
+    expect(assignPhotos(WATER_STORE)).toEqual(assignPhotos(WATER_STORE));
+  });
+
+  it("gives two stores of the same trade different opening photographs", () => {
+    const other = WATER_STORE.map((p, i) => ({ ...p, imageSeed: `other-${i}` }));
+    expect(assignPhotos(WATER_STORE)[0]).not.toBe(assignPhotos(other)[0]);
+  });
+
+  it("returns null for products whose subject is unknown", () => {
+    const photos = assignPhotos([
+      { category: "Quantum Widgets", imageSeed: "q-1" },
+      { category: "Rings", imageSeed: "r-1" },
+    ]);
+    expect(photos[0]).toBeNull();
+    expect(photos[1]).not.toBeNull();
+  });
+
+  it("returns one entry per product, in order", () => {
+    expect(assignPhotos(WATER_STORE)).toHaveLength(WATER_STORE.length);
+    expect(assignPhotos([])).toEqual([]);
   });
 });
 

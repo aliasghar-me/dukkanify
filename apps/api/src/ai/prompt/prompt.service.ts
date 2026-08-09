@@ -41,8 +41,17 @@ export class PromptService {
       "   units (fils): e.g. 79.00 AED => 7900.",
       `3. Draw categories from this vocabulary where sensible: ${CULTURAL_CATEGORIES.join(", ")}.`,
       "4. Pages must be exactly: one home, one about, one contact.",
-      "5. The home page must include a hero section and a products section.",
-      "6. Colours are hex (#RRGGBB). Fonts must come from the allowed enums.",
+      // The categories clause is here because a real generation omitted it: the
+      // model tagged all eight products with the merchant's categories and then
+      // never emitted the section that lets a shopper browse them. The schema
+      // permits that — a categories section is optional — so the prompt is
+      // where it has to be asked for, and the order below is the order the page
+      // reads in.
+      "5. The home page must contain, in order: a hero section, a categories",
+      "   section listing the store's categories, and a products section.",
+      "6. The categories in that section must be the same ones used on the",
+      "   products, spelled identically. A category nobody sells is a dead link.",
+      "7. Colours are hex (#RRGGBB). Fonts must come from the allowed enums.",
       ...(ctx.direction === "rtl"
         ? [
             "   For this Arabic store, headingFont and bodyFont MUST be Cairo or",
@@ -50,7 +59,7 @@ export class PromptService {
             "   as fallback text.",
           ]
         : []),
-      "7. Every field must satisfy the schema below.",
+      "8. Every field must satisfy the schema below.",
       "",
       "The response MUST validate against this JSON schema:",
       schema,

@@ -10,6 +10,8 @@ import { writeFileSync } from "node:fs";
 
 const UA = { "User-Agent": "dukkanify-dev/1.0" };
 const PER_KEYWORD = 6;
+// Wider net, because relevance filtering now rejects most of what comes back.
+const FETCH_MULTIPLIER = 8;
 
 // Keys are the nouns a generated category reduces to. Values are the search
 // terms — sometimes broader than the key, because the key is what a merchant
@@ -43,14 +45,82 @@ const KEYWORDS = {
   flower: "flowers bouquet",
 };
 
+/**
+ * Subjects a storefront in this market must never show, whatever the query
+ * matched. Alcohol and swimwear are not a taste question for an Emirati brand —
+ * they are wrong — and seasonal Western imagery dates a store instantly.
+ *
+ * This exists because verifying that a URL returned *an image* is not the same
+ * as verifying it returned *the right image*. A search for "water bottle"
+ * matched anything tagged `bottle`, which included champagne, a beach party and
+ * a laptop, and all three reached a rendered storefront.
+ */
+const DENY = new Set([
+  "alcohol",
+  "alcoholic",
+  "beer",
+  "wine",
+  "champagne",
+  "cocktail",
+  "whisky",
+  "vodka",
+  "bar",
+  "pub",
+  "party",
+  "bathingsuit",
+  "bikini",
+  "swimsuit",
+  "beach",
+  "lingerie",
+  "nude",
+  "christmas",
+  "xmas",
+  "santa",
+  "easter",
+  "halloween",
+  "computer",
+  "laptop",
+  "keyboard",
+  "office",
+  "pork",
+  "bacon",
+  "ham",
+]);
+
+/** The image has to be *about* the subject, not merely adjacent to it. */
+function isRelevant(result, key, term) {
+  // Whole words, not substrings: matching `ham` inside "hamper" or `bar`
+  // inside "barista" would reject perfectly good photographs, and a denylist
+  // that quietly discards the right images is its own kind of failure.
+  const words = new Set(
+    [result.title ?? "", ...(result.tags ?? []).map((t) => t.name ?? "")]
+      .join(" ")
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter(Boolean),
+  );
+
+  if ([...DENY].some((bad) => words.has(bad))) return false;
+
+  const haystack = [...words].join(" ");
+
+  // Any word of the search term appearing in the metadata is enough; requiring
+  // all of them rejects good photographs over word order.
+  return term
+    .toLowerCase()
+    .split(/\s+/)
+    .concat(key)
+    .some((word) => word.length > 2 && haystack.includes(word));
+}
+
 async function search(term) {
   const url =
     `https://api.openverse.org/v1/images/?q=${encodeURIComponent(term)}` +
-    `&source=stocksnap&license_type=commercial&page_size=${PER_KEYWORD * 2}`;
+    `&source=stocksnap&license_type=commercial&page_size=${PER_KEYWORD * FETCH_MULTIPLIER}`;
   const res = await fetch(url, { headers: UA });
   if (!res.ok) return [];
   const body = await res.json();
-  return (body.results ?? []).map((r) => r.url).filter(Boolean);
+  return body.results ?? [];
 }
 
 /** A URL only earns a place if it actually serves an image right now. */
@@ -67,9 +137,10 @@ const catalogue = {};
 for (const [key, term] of Object.entries(KEYWORDS)) {
   const candidates = await search(term);
   const kept = [];
-  for (const url of candidates) {
+  for (const result of candidates) {
     if (kept.length >= PER_KEYWORD) break;
-    if (await verify(url)) kept.push(url);
+    if (!result.url || !isRelevant(result, key, term)) continue;
+    if (await verify(result.url)) kept.push(result.url);
   }
   catalogue[key] = kept;
   console.log(`${key.padEnd(12)} ${kept.length}/${PER_KEYWORD}`);

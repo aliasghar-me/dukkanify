@@ -117,17 +117,72 @@ export function subjectFor(category: string): string | null {
 }
 
 /**
- * A stable photo URL for this product, or null.
+ * FNV-1a. The previous hash reduced modulo a prime at every step and then
+ * modulo the pool size, which destroyed the distribution: five water products
+ * landed on the same photograph four times over. This mixes properly.
+ */
+function hash(seed: string): number {
+  let h = 0x811c9dc5;
+  for (const c of seed) {
+    h ^= c.charCodeAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+}
+
+/**
+ * A stable photo URL for one product, or null.
  *
- * Keyed on the seed so the same product always shows the same photograph — the
- * grid must not reshuffle between renders — while two products in one category
- * still differ.
+ * Prefer `assignPhotos` when rendering a whole grid — hashing each product
+ * independently cannot guarantee that two products in the same category get
+ * different photographs, and a grid of repeats is the thing that reads as
+ * broken. This exists for the single-product case.
  */
 export function photoFor(category: string, seed: string): string | null {
   const subject = subjectFor(category);
   if (!subject) return null;
 
   const photos = PHOTO_CATALOGUE[subject]!;
-  const index = [...seed].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
-  return photos[index % photos.length] ?? null;
+  return photos[hash(seed) % photos.length] ?? null;
+}
+
+/**
+ * Photographs for a whole product grid, one per product.
+ *
+ * Assigning across the list rather than per product is what makes repeats
+ * impossible until a subject's pool is genuinely exhausted: products are
+ * grouped by subject and walked through that subject's photos in order. Eight
+ * products drawing on a pool of six will repeat twice — unavoidable — but they
+ * will never repeat four times because a hash happened to collide.
+ *
+ * The starting offset comes from the first seed in each group, so two different
+ * stores selling the same thing do not open with an identical photograph, and a
+ * given store is identical on every render.
+ */
+export function assignPhotos(
+  products: readonly { category: string; imageSeed: string }[],
+): (string | null)[] {
+  const bySubject = new Map<string, number[]>();
+
+  products.forEach((product, index) => {
+    const subject = subjectFor(product.category);
+    if (!subject) return;
+    const group = bySubject.get(subject) ?? [];
+    group.push(index);
+    bySubject.set(subject, group);
+  });
+
+  const assigned: (string | null)[] = products.map(() => null);
+
+  for (const [subject, indices] of bySubject) {
+    const photos = PHOTO_CATALOGUE[subject]!;
+    const first = products[indices[0]!]!;
+    const offset = hash(first.imageSeed);
+
+    indices.forEach((productIndex, position) => {
+      assigned[productIndex] = photos[(offset + position) % photos.length] ?? null;
+    });
+  }
+
+  return assigned;
 }

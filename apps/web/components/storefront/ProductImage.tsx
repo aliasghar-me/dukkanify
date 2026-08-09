@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { photoFor } from "./photoFor";
 
 /**
  * A real photograph for a generated product, with a deterministic fallback.
@@ -21,18 +20,22 @@ export function ProductImage({
   seed,
   label,
   accent,
-  category,
+  photo: chosen,
 }: {
   seed: string;
   label: string;
   accent: string;
-  /** Chooses the subject. Optional so any caller without one still renders. */
-  category?: string;
+  /**
+   * The photograph to show, or null for the gradient. Chosen by the caller
+   * rather than here: repeats can only be avoided by assigning across the whole
+   * grid at once, which a single product cannot see. See `assignPhotos`.
+   */
+  photo?: string | null;
 }) {
   const [failed, setFailed] = useState(false);
 
   const hue = [...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-  const photo = category && !failed ? photoFor(category, seed) : null;
+  const photo = failed ? null : (chosen ?? null);
 
   if (!photo) {
     return (

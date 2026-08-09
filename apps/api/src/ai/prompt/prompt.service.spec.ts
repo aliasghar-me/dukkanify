@@ -18,7 +18,17 @@ describe("PromptService — system prompt", () => {
   it("states the hard rules the validator will enforce", () => {
     expect(system).toContain("EXACTLY 8 products");
     expect(system).toContain("one home, one about, one contact");
-    expect(system).toContain("hero section and a products section");
+    expect(system).toContain("a hero section, a categories");
+  });
+
+  it("asks for a categories section, which the schema alone does not require", () => {
+    // Changed deliberately after a real generation: GPT-4o tagged all eight
+    // products with the merchant's categories and then omitted the section that
+    // lets a shopper browse them. A categories section is optional in the
+    // schema, so the prompt is the only place it can be demanded — and this
+    // assertion is what stops the rule being dropped again.
+    expect(system).toContain("categories");
+    expect(system).toContain("spelled identically");
   });
 
   it("offers the curated cultural vocabulary rather than inventing categories", () => {

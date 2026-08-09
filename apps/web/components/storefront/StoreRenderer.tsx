@@ -11,6 +11,7 @@ import { formatMoney } from "@dukkanify/core";
 import Link from "next/link";
 import { useState } from "react";
 import { ProductImage } from "./ProductImage";
+import { assignPhotos } from "./photoFor";
 import { headingStyle, radiusStyle, themeStyle } from "./fonts";
 
 /**
@@ -117,6 +118,12 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
       )
     : store.products;
 
+  // Assigned across the whole catalogue, not per product, so two bottles of
+  // water never share a photograph while the pool still has unused ones. Keyed
+  // on the full product list rather than the filtered one, so a product keeps
+  // its picture when a category filter is applied.
+  const photos = assignPhotos(store.products);
+
   return (
     <section
       className="px-4 py-12 sm:px-6 sm:py-16"
@@ -145,7 +152,7 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
             <ProductImage
               seed={p.imageSeed}
               label={p.name}
-              category={p.category}
+              photo={photos[store.products.indexOf(p)] ?? null}
               accent={store.theme.palette.accent}
             />
             <div className="p-3">
