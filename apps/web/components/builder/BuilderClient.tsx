@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   storeCategoryById,
   type GenerationStage,
@@ -18,6 +18,7 @@ import { LiveChangeNotice } from "./panels/LiveChangeNotice";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/components/i18n/LocaleProvider";
+import { getMe, type AuthUser } from "@/lib/api";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 
 /** Milestone → dictionary key. The stage itself is a contract value, not copy. */
@@ -70,6 +71,17 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
   const [category, setCategory] = useState<StoreCategoryId | null>(null);
   const { t, locale } = useTranslation();
   const builder = useStoreBuilder(storeId);
+  /**
+   * Only for the account menu, so signing out is possible without going back
+   * to the dashboard first. Deliberately swallowed on failure: no account menu
+   * is a small loss, a builder that refuses to load over it is not.
+   */
+  const [user, setUser] = useState<AuthUser | null>(null);
+  useEffect(() => {
+    void getMe()
+      .then(setUser)
+      .catch(() => setUser(null));
+  }, []);
   const { store, saved, busy } = builder;
 
   // Opening an existing store goes straight to editing: it already has a trade,
@@ -100,6 +112,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
         onSave={() => void builder.persist()}
         onTogglePublished={() => void builder.togglePublished()}
         saved={Boolean(saved)}
+        user={user ? { name: user.name, email: user.email } : undefined}
       />
 
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-auto lg:grid-cols-[minmax(0,380px)_1fr] lg:overflow-hidden">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { StoreStatus } from "@dukkanify/core";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { AccountMenu } from "@/components/shell/AccountMenu";
 import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
@@ -31,6 +32,7 @@ export function BuilderTopBar({
   onSave,
   onTogglePublished,
   saved,
+  user,
 }: {
   storeName?: string;
   status?: StoreStatus;
@@ -45,6 +47,8 @@ export function BuilderTopBar({
   onTogglePublished: () => void;
   /** Whether the store exists on the server yet. */
   saved: boolean;
+  /** Shown in the account menu, so signing out is possible from here too. */
+  user?: { name: string; email?: string };
 }) {
   const { t } = useTranslation();
   const live = status === "published";
@@ -149,6 +153,14 @@ export function BuilderTopBar({
         <div className="hidden text-sand md:block">
           <LanguageSwitcher compact />
         </div>
+        {/* The same component the shell uses. The builder keeps its own bar —
+            a full-bleed editor needs save and publish in reach — but the
+            account, brand and language pieces are shared, not re-implemented. */}
+        {user && (
+          <div className="hidden lg:block">
+            <AccountMenu name={user.name} email={user.email} />
+          </div>
+        )}
 
         <Button
           onClick={onSave}
