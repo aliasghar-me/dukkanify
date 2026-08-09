@@ -6,6 +6,9 @@ import {
   Reem_Kufi,
 } from "next/font/google";
 import "./globals.css";
+import { getUiLocale } from "@/lib/i18n/locale";
+import { directionOf } from "@/lib/i18n/dictionaries";
+import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 
 /**
  * The application shell's typography — four roles, chosen for a product whose
@@ -78,19 +81,29 @@ export const viewport: Viewport = {
 };
 
 /**
- * `lang="en"` is the *application shell's* language — the dashboard, builder
- * chrome and marketing copy. A generated storefront sets its own `lang` and
- * `dir` on its root element (see StoreRenderer), so an Arabic store renders
- * right-to-left inside this left-to-right shell without either fighting.
+ * The shell's language, resolved per request from a cookie and defaulting to
+ * English. It was hard-coded `lang="en" dir="ltr"`, which made an Arabic
+ * interface impossible: `dir` has to be on the root for logical properties to
+ * flip the whole layout, and it has to be there in the *first* HTML or the
+ * page visibly reverses itself after hydration.
+ *
+ * A generated storefront still sets its own `lang` and `dir` on its own root
+ * (see StoreRenderer), so an Arabic store renders right-to-left inside an
+ * English dashboard, and an English store inside an Arabic one. The shell's
+ * language and the merchant's are different questions.
  */
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getUiLocale();
+
   return (
     <html
-      lang="en"
-      dir="ltr"
+      lang={locale}
+      dir={directionOf(locale)}
       className={`${display.variable} ${kufi.variable} ${body.variable} ${mono.variable}`}
     >
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        <LocaleProvider locale={locale}>{children}</LocaleProvider>
+      </body>
     </html>
   );
 }
