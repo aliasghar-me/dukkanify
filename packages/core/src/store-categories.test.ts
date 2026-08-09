@@ -92,3 +92,39 @@ describe("generation input — platform category", () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe("platform categories — Arabic", () => {
+  const ARABIC = /[؀-ۿ]/;
+
+  it("gives every category an Arabic name and description", () => {
+    // The builder's first screen is ten category cards. Left in English they
+    // were sixty-five English words sitting inside a right-to-left Arabic
+    // interface — the single largest block of untranslated copy in the app.
+    for (const category of STORE_CATEGORIES) {
+      expect(ARABIC.test(category.nameAr), `${category.id} name`).toBe(true);
+      expect(ARABIC.test(category.descriptionAr), `${category.id} description`).toBe(
+        true,
+      );
+    }
+  });
+
+  it("gives every category the same number of prompt seeds in both languages", () => {
+    // The seeds fill the prompt box, so an Arabic merchant pressing one should
+    // get an Arabic-market store rather than an English sentence.
+    for (const category of STORE_CATEGORIES) {
+      expect(category.examplesAr).toHaveLength(category.examples.length);
+      for (const example of category.examplesAr) {
+        expect(ARABIC.test(example), `${category.id} seed`).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the ids and icons language-neutral", () => {
+    // Only the wording is translated: the id is a contract value and the icon
+    // is a glyph, and translating either would break lookups or the grid.
+    for (const category of STORE_CATEGORIES) {
+      expect(category.id).toMatch(/^[a-z]+$/);
+      expect(ARABIC.test(category.icon)).toBe(false);
+    }
+  });
+});
