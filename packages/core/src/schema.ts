@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CURRENCIES, LOCALES, DIRECTIONS } from "./cultural";
+import { STORE_CATEGORY_IDS } from "./store-categories";
 
 /**
  * THE CONTRACT.
@@ -236,6 +237,14 @@ export const GenerationInputSchema = z.object({
         .min(8, "Describe your store in at least 8 characters")
         .max(1000, "Keep your description under 1000 characters"),
     ),
+  /**
+   * The Dukkanify platform category the merchant chose, if any.
+   *
+   * Optional so the existing prompt-only path keeps working. When present it is
+   * a *domain constraint* handed to the model, never a template key: the ten
+   * ids are closed, the catalogue inside the resulting store is not.
+   */
+  category: z.enum(STORE_CATEGORY_IDS).optional(),
   locale: z.enum(LOCALES).default("en-AE"),
   currency: z.enum(CURRENCIES).default("AED"),
 });
