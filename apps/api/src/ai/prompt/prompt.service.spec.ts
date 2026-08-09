@@ -114,7 +114,7 @@ describe("PromptService — platform category", () => {
     const system = prompts.buildSystemPrompt(defaultCulturalContext(), {
       category: "beauty",
     });
-    expect(system).toContain("Beauty & Personal Care");
+    expect(system).toContain("Beauty & Skincare");
     expect(system).toContain("never return a different kind of");
   });
 
@@ -188,11 +188,47 @@ describe("PromptService — market inference", () => {
 
 describe("PromptService — jointly satisfiable category rules", () => {
   it("asks for products spanning at least two categories", () => {
-    // Without this the rules contradict each other: the section needs two
+    // Without this the rules contradict each other: the section needs three
     // categories, none of them may be empty, and a store that files all eight
     // products under one heading can satisfy neither. That combination failed
     // three generations in a row before the rule was added.
     const system = prompts.buildSystemPrompt(defaultCulturalContext());
-    expect(system).toContain("AT LEAST 2 categories");
+    expect(system).toContain("AT LEAST 3 categories");
+  });
+});
+
+describe("PromptService — theme must follow the business", () => {
+  it("ties typography and radius to the mood, not just the palette", () => {
+    // Ten stores across ten trades came back with two heading fonts between
+    // them. Palette varied on its own; type and shape did not, and the model
+    // will not vary what it is not asked to vary.
+    const system = prompts.buildSystemPrompt(defaultCulturalContext());
+    expect(system).toContain("must look like this business");
+    for (const cue of ["Playfair Display", "Poppins", "Inter"]) {
+      expect(system).toContain(cue);
+    }
+    expect(system).toContain("radius");
+  });
+});
+
+describe("PromptService — an Arabic store must be Arabic throughout", () => {
+  const arabic = prompts.buildSystemPrompt(defaultCulturalContext({ locale: "ar-AE" }), {
+    market: "pinned",
+  });
+
+  it("names the category field among the text that must be translated", () => {
+    // The bug: everything came back Arabic except the categories, because the
+    // curated vocabulary is listed in English and the model copied the strings
+    // rather than the concepts.
+    expect(arabic).toContain("AND the category names");
+    expect(arabic).toContain("must not meet one English word");
+  });
+
+  it("says the vocabulary list itself is a reference, not copy", () => {
+    expect(arabic).toContain("written in English for your reference only");
+  });
+
+  it("still demands Arabic-capable fonts", () => {
+    expect(arabic).toContain("Cairo");
   });
 });

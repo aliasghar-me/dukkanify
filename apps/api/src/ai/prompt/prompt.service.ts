@@ -64,9 +64,12 @@ export class PromptService {
             "market specifically — its cities, its idiom, its price expectations — and",
             "price everything in that currency. A store for Karachi is not a store for",
             "Dubai with the numbers changed.",
-            "When the market is Arab, honour an authentic identity. When locale is",
-            "ar-AE, write ALL customer-facing text in natural Arabic and set",
-            'direction to "rtl". When en-AE, write in English and use "ltr".',
+            "When the market is Arab, honour an authentic identity. When the",
+            "locale is Arabic, write ALL customer-facing text in natural Arabic",
+            'and set direction to "rtl" — the store name, the description, every',
+            "heading, every button label, every product name and description,",
+            "AND the category names. A shopper must not meet one English word.",
+            'When the locale is English, write in English and use "ltr".',
           ]
         : [
             // Nobody has chosen a market, so the request is the only evidence of
@@ -94,11 +97,11 @@ export class PromptService {
       "   Prices are positive integers in minor units: 79.00 => 7900.",
       "   Every one must be a thing this business would really sell, with a name",
       "   a customer would recognise. No 'Product 1'.",
-      // Rules 5 and 6 are only jointly satisfiable if the products span at
-      // least two categories: the section needs two, and no listed category
-      // may be empty. A jewellery store that filed all eight products under
+      // Rules 5 and 6 are only jointly satisfiable if the products span as
+      // many categories as the section must list: no listed category may be
+      // empty. A jewellery store that filed all eight products under
       // "Accessories" could satisfy neither, and failed both attempts.
-      "   Spread them across AT LEAST 2 categories — three or four is typical.",
+      "   Spread them across AT LEAST 3 categories — four or five is typical.",
       // Was "draw categories from this vocabulary". That was written when the
       // product only generated UAE fragrance stores, and it became a cage once
       // there were ten trades and eleven markets: for a gold house in Riyadh
@@ -109,6 +112,12 @@ export class PromptService {
       `   store these often fit: ${CULTURAL_CATEGORIES.join(", ")}.`,
       "   Use them when they are the right words and ignore them when they are",
       "   not — a gold jeweller shelves Rings and Necklaces, not Bukhoor.",
+      // This list is English, and an Arabic generation copied it verbatim into
+      // the one field that then stayed English on an otherwise Arabic store.
+      // The vocabulary is a set of concepts, not a set of strings.
+      "   That list is written in English for your reference only. If the store's",
+      "   language is Arabic, write the category names in Arabic — العود, العطور,",
+      "   البخور — never the English word.",
       "4. Pages must be exactly: one home, one about, one contact.",
       // The categories clause is here because a real generation omitted it: the
       // model tagged all eight products with the merchant's categories and then
@@ -119,10 +128,21 @@ export class PromptService {
       "5. The home page must contain, in order: a hero section, a categories",
       "   section listing the store's categories, and a products section.",
       "   Generate the categories this business would really shelve its goods",
-      "   under — do not pad with categories nobody sells.",
+      "   under — AT LEAST 3, and four to eight is typical. Do not pad with",
+      "   categories nobody sells.",
       "6. The categories in that section must be the same ones used on the",
       "   products, spelled identically. A category nobody sells is a dead link.",
       "7. Colours are hex (#RRGGBB). Fonts must come from the allowed enums.",
+      // Ten stores across ten trades came back with two heading fonts between
+      // them and near-identical radii: the model treats typography as a
+      // formality unless the mood is named. Palette already varied, so this
+      // ties the two remaining knobs to the business.
+      "   The theme must look like this business and not like the last one.",
+      "   Luxury and heritage: Playfair Display, deep or muted palette, radius",
+      "   none or sm. Playful, children's or lifestyle: Poppins, bright palette,",
+      "   radius lg or full. Technical, electronics or sport: Inter, high",
+      "   contrast neutrals with one strong accent, radius sm or md. Natural,",
+      "   organic or wellness: Lato or Inter body, soft earthy palette, radius md.",
       ...(market === "pinned" && ctx.direction === "rtl"
         ? [
             "   For this Arabic store, headingFont and bodyFont MUST be Cairo or",
