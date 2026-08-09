@@ -7,13 +7,46 @@
  * from. This keeps "culture" as data, not hard-coded strings.
  */
 
-export const LOCALES = ["en-AE", "ar-AE"] as const;
+/**
+ * Markets Dukkanify can generate for.
+ *
+ * This list was UAE-only, which meant the validator rejected a *correct* answer
+ * whenever a merchant described a shop in Karachi, London or New York — the
+ * model was never the limitation. Arabic stays first-class: `ar-AE` still
+ * drives RTL and the Arabic-capable font rule.
+ */
+export const LOCALES = [
+  "en-AE",
+  "ar-AE",
+  "ar-SA",
+  "en-SA",
+  "en-GB",
+  "en-US",
+  "en-PK",
+  "ur-PK",
+  "en-IN",
+  "fr-FR",
+  "de-DE",
+] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DIRECTIONS = ["ltr", "rtl"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
-export const CURRENCIES = ["AED", "SAR", "USD", "EUR"] as const;
+export const CURRENCIES = [
+  "AED",
+  "SAR",
+  "QAR",
+  "KWD",
+  "BHD",
+  "OMR",
+  "EGP",
+  "USD",
+  "EUR",
+  "GBP",
+  "PKR",
+  "INR",
+] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 /**
@@ -40,7 +73,11 @@ export interface CulturalContext {
 }
 
 export function directionForLocale(locale: Locale): Direction {
-  return locale === "ar-AE" ? "rtl" : "ltr";
+  // Direction follows the *language*, not one specific locale. Hard-coding
+  // "ar-AE" left ar-SA and ur-PK rendering left-to-right the moment the locale
+  // list grew — the exact bug that widening an enum tends to hide.
+  const language = locale.split("-")[0];
+  return language === "ar" || language === "ur" ? "rtl" : "ltr";
 }
 
 export function defaultCulturalContext(

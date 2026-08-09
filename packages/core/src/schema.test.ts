@@ -316,9 +316,13 @@ describe("GenerationInput contract", () => {
   });
 
   it("rejects a locale outside the supported set", () => {
+    // The example moved from fr-FR to ja-JP when the market list widened:
+    // fr-FR is now supported, so it stopped testing the rule. The rule itself
+    // is unchanged — an unknown locale is still refused rather than guessed at,
+    // because direction and font selection both derive from it.
     const result = GenerationInputSchema.safeParse({
       prompt: "A modern Dubai fashion store.",
-      locale: "fr-FR",
+      locale: "ja-JP",
     });
     expect(result.success).toBe(false);
   });

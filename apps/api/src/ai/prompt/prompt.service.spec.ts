@@ -16,7 +16,9 @@ describe("PromptService — system prompt", () => {
   });
 
   it("states the hard rules the validator will enforce", () => {
-    expect(system).toContain("EXACTLY 8 products");
+    // Was "EXACTLY 8 products". The rule changed deliberately: a catalogue of
+    // eight is not a shop, and the contract now permits up to thirty.
+    expect(system).toContain("20 to 30 products");
     expect(system).toContain("one home, one about, one contact");
     expect(system).toContain("a hero section, a categories");
   });

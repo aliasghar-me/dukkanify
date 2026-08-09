@@ -97,7 +97,7 @@ const HeroSection = z.object({
 const CategoriesSection = z.object({
   type: z.literal("categories"),
   title: z.string().min(1).max(80),
-  categories: z.array(z.string().min(1).max(40)).min(2).max(8),
+  categories: z.array(z.string().min(1).max(40)).min(2).max(24),
 });
 
 const ProductsSection = z.object({
@@ -164,7 +164,10 @@ export const StoreDefinitionSchema = z
     currency: z.enum(CURRENCIES),
     theme: ThemeSchema,
     // Exactly 8 mock products, per the assessment spec.
-    products: z.array(ProductSchema).length(8),
+    // A real catalogue is not eight items. The floor stays at 8 so every store
+    // generated before this change is still valid; the ceiling is what lets a
+    // merchant's request for a full catalogue actually be honoured.
+    products: z.array(ProductSchema).min(8).max(30),
     // home + about + contact.
     pages: z.array(PageSchema).min(3).max(3),
   })

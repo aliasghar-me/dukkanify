@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { GenerationStage, StoreDefinition, StoreStatus } from "@dukkanify/core";
+import type {
+  GenerationStage,
+  Locale,
+  StoreDefinition,
+  StoreStatus,
+} from "@dukkanify/core";
 import {
   ApiError,
   generateStoreStream,
@@ -40,7 +45,10 @@ interface PersistedStore {
  * worth reading without three hundred lines of JSX in between.
  */
 export function useStoreBuilder(storeId?: string) {
-  const [locale, setLocale] = useState<"en-AE" | "ar-AE">("en-AE");
+  // Typed from the contract, not pinned to two values: a store loaded from the
+  // API can carry any supported locale, and hard-coding the pair here made
+  // widening the market list a compile error in the builder.
+  const [locale, setLocale] = useState<Locale>("en-AE");
   const [progress, setProgress] = useState<GenerationStage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

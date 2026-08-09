@@ -1,4 +1,9 @@
-import type { GenerationEvent, StoreDefinition, StoreStatus } from "@dukkanify/core";
+import type {
+  GenerationEvent,
+  GenerationInput,
+  StoreDefinition,
+  StoreStatus,
+} from "@dukkanify/core";
 import { API_BASE_URL as API } from "./env";
 
 /**
@@ -299,7 +304,10 @@ export function listStoreVersions(id: string): Promise<StoreVersionSummary[]> {
  * renderer. onEvent is called for each milestone.
  */
 export async function generateStoreStream(
-  input: { prompt: string; locale: "en-AE" | "ar-AE"; currency: "AED" },
+  // Typed from the contract rather than re-declared. The literals here were a
+  // second copy of the supported markets, and it silently went stale the moment
+  // the contract added one.
+  input: GenerationInput,
   onEvent: (e: GenerationEvent) => void,
 ): Promise<void> {
   let res: Response;

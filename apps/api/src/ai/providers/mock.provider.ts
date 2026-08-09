@@ -2,11 +2,11 @@ import { Injectable, Logger } from "@nestjs/common";
 import {
   slugify,
   SectionSchema,
+  CULTURAL_CATEGORIES,
   type SectionDef,
   type StoreDefinition,
 } from "@dukkanify/core";
 import type { AiCompletionRequest, AiProvider } from "./ai-provider.interface";
-import { archetypeFor, type StoreArchetype } from "./store-archetypes";
 
 /**
  * Deterministic provider used when AI_PROVIDER=mock (no API key required).
@@ -32,11 +32,7 @@ export class MockProvider implements AiProvider {
     if (current) return JSON.stringify(reviseSection(current));
 
     const isArabic = /ar-AE|arabic|عرب/i.test(req.user);
-    // What trade is this? A prompt about jewellery must not produce an oud
-    // house with the merchant's name on it.
-    const archetype = archetypeFor(req.user);
-    const brand = this.brandFrom(req.user, archetype, isArabic);
-    const store = this.buildStore(brand, isArabic, archetype);
+    const store = this.buildStore(this.brandFrom(req.user), isArabic);
     return JSON.stringify(store);
   }
 
@@ -61,40 +57,35 @@ export class MockProvider implements AiProvider {
     }
   }
 
-  /** An explicitly named brand wins; otherwise the trade supplies one. */
-  private brandFrom(
-    prompt: string,
-    archetype: StoreArchetype,
-    isArabic: boolean,
-  ): string {
+  /**
+   * The merchant's brand if they named one, otherwise a neutral placeholder.
+   *
+   * Deliberately not inferred from the trade. Keyword branching on the prompt
+   * is the thing this product exists to replace: a lookup table answering
+   * "jewellery" with a jewellery store is a template chooser wearing an AI
+   * costume, and it made the keyless path look far more capable than it is.
+   * The mock is a fixture for running without a key; the model interprets.
+   */
+  private brandFrom(prompt: string): string {
     const named = prompt.match(/(?:store|shop|brand)\s+(?:called|named)\s+([A-Za-z]+)/i);
-    if (named?.[1]) return named[1];
-    return isArabic ? archetype.arabicBrand : archetype.brand;
+    return named?.[1] ?? "Dukkan";
   }
 
-  private buildStore(
-    brand: string,
-    isArabic: boolean,
-    archetype: StoreArchetype,
-  ): StoreDefinition {
-    const categories = [...archetype.categories];
+  private buildStore(brand: string, isArabic: boolean): StoreDefinition {
+    const categories = [...CULTURAL_CATEGORIES].slice(0, 4);
     const products = Array.from({ length: 8 }, (_, i) => {
       const category = categories[i % categories.length] ?? categories[0]!;
-      const noun = archetype.products[i % archetype.products.length] ?? category;
+      const noun = category;
       return {
         // Two passes over the same nouns, so the second half reads as a
         // continuation of a range rather than a duplicate of the first.
-        name: isArabic
-          ? `${noun} ${i + 1}`
-          : i < archetype.products.length
-            ? noun
-            : `${noun} No.${i + 1}`,
+        name: isArabic ? `${noun} ${i + 1}` : `${noun} No.${i + 1}`,
         description: isArabic
           ? "تركيبة فاخرة مستوحاة من التراث الإماراتي."
           : `A considered ${category.toLowerCase().replace(/s$/, "")} from ${brand}.`,
         // Priced in the band its trade actually sells in: bottled water and
         // fine jewellery cannot share one formula.
-        priceMinor: archetype.priceFrom + i * archetype.priceStep,
+        priceMinor: 5000 + i * 2500,
         category,
         imageSeed: `${slugify(brand)}-${i}`,
       };
@@ -103,7 +94,9 @@ export class MockProvider implements AiProvider {
     return {
       name: brand,
       slug: slugify(brand),
-      description: isArabic ? archetype.arabicDescription : archetype.description,
+      description: isArabic
+        ? "متجر تجريبي أنشئ بدون مزود ذكاء اصطناعي."
+        : "A placeholder store, generated without an AI provider configured.",
       locale: isArabic ? "ar-AE" : "en-AE",
       direction: isArabic ? "rtl" : "ltr",
       currency: "AED",
@@ -130,9 +123,11 @@ export class MockProvider implements AiProvider {
           sections: [
             {
               type: "hero",
-              headline: isArabic ? archetype.arabicHeadline : archetype.headline,
-              subheadline: isArabic ? archetype.arabicSubheadline : archetype.subheadline,
-              ctaLabel: isArabic ? archetype.arabicCta : archetype.cta,
+              headline: isArabic ? "متجرك التجريبي" : "Your placeholder store",
+              subheadline: isArabic
+                ? "اضبط مزود ذكاء اصطناعي لتوليد متجر حقيقي."
+                : "Configure an AI provider to generate a real store.",
+              ctaLabel: isArabic ? "تصفح" : "Browse",
             },
             {
               type: "categories",
