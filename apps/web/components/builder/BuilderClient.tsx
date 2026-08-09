@@ -36,10 +36,12 @@ const STAGE_LABELS: Partial<Record<GenerationStage, string>> = {
  * a merchant who wants a specific market whatever they wrote, and they are the
  * two this product is positioned around.
  */
-const MARKET_PINS: ReadonlyArray<{ id: Locale | "auto"; label: string }> = [
-  { id: "auto", label: "Auto" },
-  { id: "en-AE", label: "English" },
-  { id: "ar-AE", label: "العربية" },
+const MARKET_PINS: ReadonlyArray<{ id: Locale | "auto"; label: string; flag: string }> = [
+  // The flag is a hint, not the label: a flag alone names a country rather
+  // than a language, and it is unreadable to a screen reader.
+  { id: "auto", label: "Auto", flag: "\u2726" },
+  { id: "en-AE", label: "English", flag: "\uD83C\uDDEC\uD83C\uDDE7" },
+  { id: "ar-AE", label: "العربية", flag: "\uD83C\uDDE6\uD83C\uDDEA" },
 ];
 
 /**
@@ -141,6 +143,9 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                     : "border-pistachio/25 bg-transparent text-sand/60 hover:bg-sand/10 hover:text-sand"
                 }
               >
+                <span aria-hidden className="me-1.5">
+                  {pin.flag}
+                </span>
                 {pin.label}
               </Button>
             ))}
