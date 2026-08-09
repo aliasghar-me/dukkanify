@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import type { GenerationInput, StoreDefinition } from "@dukkanify/core";
 import { AiGenerationService } from "./ai-generation.service";
 import { PromptService } from "./prompt/prompt.service";
+import { ImageSearchService } from "./images/image-search.service";
 import { MetricsService } from "../common/observability/metrics.service";
 import type { AiProvider } from "./providers/ai-provider.interface";
 import { AiInvalidOutputError, AiTimeoutError } from "./ai.errors";
@@ -92,13 +93,20 @@ function scriptedProvider(...responses: Array<string | Error>): AiProvider & {
   };
 }
 
+/** Image search stubbed out: these suites are about generation, not photos. */
+const noImages = {
+  async findForProducts(products: ReadonlyArray<{ category: string }>) {
+    return products.map(() => null);
+  },
+} as unknown as ImageSearchService;
+
 function makeService(provider: AiProvider): {
   service: AiGenerationService;
   metrics: MetricsService;
 } {
   const metrics = new MetricsService();
   return {
-    service: new AiGenerationService(provider, new PromptService(), metrics),
+    service: new AiGenerationService(provider, new PromptService(), metrics, noImages),
     metrics,
   };
 }
@@ -464,5 +472,43 @@ describe("AiGenerationService — dead category links", () => {
     await expect(
       service.generate({ prompt: "Create a perfume store." }),
     ).rejects.toThrow();
+  });
+});
+
+describe("AiGenerationService — invented image URLs", () => {
+  it("discards a URL the model made up", async () => {
+    // GPT-4o returned via.placeholder.com and dummyimage.com URLs for every
+    // product of a gaming store. They pass the contract's URL check, so they
+    // reached the storefront as grey boxes with the product name printed on
+    // them — and they blocked the real image search from filling the field.
+    const store = validStore();
+    store.products = store.products.map((p, i) => ({
+      ...p,
+      imageUrl: `https://via.placeholder.com/300x200?text=Product+${i}`,
+    })) as never;
+
+    const { service } = makeService(scriptedProvider(JSON.stringify(store)));
+    const result = await service.generate({ prompt: "Create a gaming store." });
+
+    expect(result.products.every((p) => p.imageUrl === undefined)).toBe(true);
+  });
+
+  it("fills the field from image search instead", async () => {
+    const found = "https://images.example.com/real-oud.jpg";
+    const images = {
+      async findForProducts(products: ReadonlyArray<{ category: string }>) {
+        return products.map(() => found);
+      },
+    } as unknown as ImageSearchService;
+
+    const service = new AiGenerationService(
+      scriptedProvider(JSON.stringify(validStore())),
+      new PromptService(),
+      new MetricsService(),
+      images,
+    );
+    const result = await service.generate({ prompt: "Create a perfume store." });
+
+    expect(result.products.every((p) => p.imageUrl === found)).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import {
   defaultCulturalContext,
   directionForLocale,
   slugify,
+  storeCategoryById,
   SectionSchema,
   type GenerationInput,
   type StoreDefinition,
@@ -16,6 +17,7 @@ import { PromptService } from "./prompt/prompt.service";
 import { AiInvalidOutputError } from "./ai.errors";
 import { isAppError } from "../common/errors/app-error";
 import { MetricsService } from "../common/observability/metrics.service";
+import { ImageSearchService } from "./images/image-search.service";
 
 /**
  * The generation pipeline — the heart of the system.
@@ -36,6 +38,7 @@ export class AiGenerationService {
     @Inject(AI_PROVIDER) private readonly provider: AiProvider,
     private readonly prompts: PromptService,
     private readonly metrics: MetricsService,
+    private readonly images: ImageSearchService,
   ) {}
 
   /** One-shot generation used by POST /generate. */
@@ -77,7 +80,7 @@ export class AiGenerationService {
       json: true,
     });
     let parsed = this.parse(raw);
-    if (parsed.ok) return this.normalise(parsed.store, input);
+    if (parsed.ok) return this.withPhotos(this.normalise(parsed.store, input), input);
 
     // Attempt 2 — a single repair pass with the concrete validation errors.
     // One, not a loop: a model that cannot satisfy the schema twice is unlikely
@@ -89,7 +92,7 @@ export class AiGenerationService {
       json: true,
     });
     parsed = this.parse(raw);
-    if (parsed.ok) return this.normalise(parsed.store, input);
+    if (parsed.ok) return this.withPhotos(this.normalise(parsed.store, input), input);
 
     // Nothing is persisted on this path — the caller never receives a partial
     // or half-valid store.
@@ -249,6 +252,53 @@ export class AiGenerationService {
   }
 
   /**
+   * Attaches real photographs, found while the store is being built.
+   *
+   * Best-effort by construction: the search is time-boxed and swallows its own
+   * failures, and a product that gets nothing keeps `imageUrl` undefined so the
+   * renderer falls through to the curated catalogue and then the gradient. A
+   * slow third party must not be able to fail a generation.
+   *
+   * The trade is passed as context because a category like "Accessories" is
+   * unsearchable alone — it means something completely different in a gaming
+   * store and a jewellery house. It has to be a *word*, not a sentence: the
+   * store description was tried first and turned every query into eighty
+   * characters of marketing prose, which matched nothing at all.
+   */
+  private async withPhotos(
+    store: StoreDefinition,
+    input: GenerationInput,
+  ): Promise<StoreDefinition> {
+    const startedAt = Date.now();
+    try {
+      const found = await this.images.findForProducts(
+        store.products,
+        tradeHint(input.category),
+      );
+      const matched = found.filter(Boolean).length;
+      this.metrics.observe("product image search", Date.now() - startedAt);
+      this.logger.debug(`Found ${matched}/${store.products.length} product photographs`);
+
+      return {
+        ...store,
+        products: store.products.map((product, index) => {
+          const url = found[index];
+          // Never overwrite a URL the model supplied and the contract accepted.
+          if (product.imageUrl || !url) return product;
+          return { ...product, imageUrl: url };
+        }),
+      };
+    } catch (error) {
+      // Defence in depth: findForProducts already swallows everything, but a
+      // store must not depend on that staying true.
+      this.logger.warn(
+        `Image search skipped: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return store;
+    }
+  }
+
+  /**
    * Final safety net. A merchant who pinned a market outranks the model; a
    * merchant who did not keeps whatever market the model read out of their
    * request. Direction is always re-derived rather than trusted, and the slug
@@ -265,6 +315,13 @@ export class AiGenerationService {
     const direction = directionForLocale(locale);
     return {
       ...store,
+      // The model does not get a vote on photographs. Asked for an imageUrl it
+      // invents one — via.placeholder.com and dummyimage.com came back on every
+      // product of a gaming store — and those pass a URL check, satisfy the
+      // contract, and then block the real search from filling the field. It
+      // cannot know a URL that resolves to a picture of the thing, so it is not
+      // asked to guess: the field is cleared here and owned by image search.
+      products: store.products.map(({ imageUrl: _invented, ...product }) => product),
       slug: slugify(store.slug || store.name),
       locale,
       currency: input.currency ?? store.currency,
@@ -318,6 +375,19 @@ function withArabicFonts(theme: StoreDefinition["theme"]): StoreDefinition["them
  * validator still rejects it. Malformed input is passed straight through —
  * this is not the place that decides what a valid store looks like.
  */
+/**
+ * One or two plain words naming the trade, for use in an image query.
+ *
+ * "Electronics & Gadgets" becomes "electronics", "Perfume & Fragrance" becomes
+ * "perfume". Empty when the merchant chose no category, in which case the
+ * product category has to stand on its own.
+ */
+function tradeHint(category: GenerationInput["category"]): string {
+  if (!category) return "";
+  const name = storeCategoryById(category)?.name ?? "";
+  return name.split("&")[0]?.trim().toLowerCase() ?? "";
+}
+
 /** Mirrors the floor in CategoriesSection; healing below it is not healing. */
 const MIN_CATEGORIES = 3;
 

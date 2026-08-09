@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { GenerationInputSchema } from "@dukkanify/core";
 import { AiGenerationService } from "./ai-generation.service";
 import { PromptService } from "./prompt/prompt.service";
+import { ImageSearchService } from "./images/image-search.service";
 import { MetricsService } from "../common/observability/metrics.service";
 import type { AiProvider } from "./providers/ai-provider.interface";
 import { AiInvalidOutputError } from "./ai.errors";
@@ -30,8 +31,20 @@ function countingProvider(...responses: string[]): AiProvider & { calls: number 
   } as AiProvider & { calls: number };
 }
 
+/** Image search stubbed out: these suites are about generation, not photos. */
+const noImages = {
+  async findForProducts(products: ReadonlyArray<{ category: string }>) {
+    return products.map(() => null);
+  },
+} as unknown as ImageSearchService;
+
 function makeService(provider: AiProvider) {
-  return new AiGenerationService(provider, new PromptService(), new MetricsService());
+  return new AiGenerationService(
+    provider,
+    new PromptService(),
+    new MetricsService(),
+    noImages,
+  );
 }
 
 describe("adversarial prompts — refused before the model is called", () => {

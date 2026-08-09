@@ -150,6 +150,11 @@ export class PromptService {
             "   as fallback text.",
           ]
         : []),
+      // Belt and braces with the strip in normalise: telling it not to guess
+      // costs nothing and produces cleaner output to debug.
+      '9. Do NOT set "imageUrl" on any product. You cannot know a URL that',
+      "   resolves to a photograph of the thing, and an invented one is worse",
+      "   than none. Photographs are found separately. Omit the field.",
       "8. Every field must satisfy the schema below.",
       "",
       "The response MUST validate against this JSON schema:",

@@ -3,6 +3,7 @@ import { SectionSchema, type SectionDef } from "@dukkanify/core";
 import { MockProvider } from "./mock.provider";
 import { AiGenerationService } from "../ai-generation.service";
 import { PromptService } from "../prompt/prompt.service";
+import { ImageSearchService } from "../images/image-search.service";
 import { MetricsService } from "../../common/observability/metrics.service";
 
 /**
@@ -27,11 +28,19 @@ function heroSection(): SectionDef {
   };
 }
 
+/** Image search stubbed out: this suite is about section revision, not photos. */
+const noImages = {
+  async findForProducts(products: ReadonlyArray<{ category: string }>) {
+    return products.map(() => null);
+  },
+} as unknown as ImageSearchService;
+
 function service() {
   return new AiGenerationService(
     new MockProvider(),
     new PromptService(),
     new MetricsService(),
+    noImages,
   );
 }
 
