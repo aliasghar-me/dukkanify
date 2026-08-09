@@ -1,0 +1,133 @@
+import { PHOTO_CATALOGUE } from "./photo-catalogue";
+
+/**
+ * Picks a real photograph for a product.
+ *
+ * The catalogue is keyed by plain subject nouns. A generated category is
+ * merchant language — "Luxury Gift Sets", "Glass Bottle Collection", "Oud" —
+ * so it has to be reduced to a subject before it can be looked up.
+ *
+ * Returns null when nothing matches, which is a real outcome rather than a
+ * failure: the caller falls back to the deterministic gradient, and a store
+ * selling something nobody photographed gets a clean placeholder instead of an
+ * irrelevant stock image. That is the lesson from the first attempt, where a
+ * live keyword search answered "oud" with a cow.
+ */
+
+/** Words that describe packaging or prestige, never the subject itself. */
+const FILLER = new Set([
+  "premium",
+  "luxury",
+  "signature",
+  "collection",
+  "corporate",
+  "exclusive",
+  "classic",
+  "set",
+  "sets",
+  "box",
+  "boxes",
+  "our",
+  "the",
+  "and",
+  "for",
+]);
+
+/** Merchant vocabulary → catalogue subject. */
+const SYNONYMS: Record<string, string> = {
+  fragrance: "perfume",
+  fragrances: "perfume",
+  attar: "perfume",
+  cologne: "perfume",
+  agarwood: "oud",
+  incense: "bukhoor",
+  jewelry: "jewellery",
+  jewellery: "jewellery",
+  gold: "jewellery",
+  earring: "necklace",
+  earrings: "necklace",
+  pendant: "necklace",
+  abaya: "dress",
+  abayas: "dress",
+  kaftan: "dress",
+  kaftans: "dress",
+  clothes: "clothing",
+  apparel: "clothing",
+  fashion: "clothing",
+  hijab: "scarf",
+  shawl: "scarf",
+  handbag: "bag",
+  purse: "bag",
+  bean: "coffee",
+  beans: "coffee",
+  espresso: "coffee",
+  qahwa: "coffee",
+  sparkling: "water",
+  still: "water",
+  mineral: "water",
+  alkaline: "water",
+  bottle: "water",
+  cosmetics: "skincare",
+  serum: "skincare",
+  cream: "skincare",
+  oil: "skincare",
+  oils: "skincare",
+  cleanser: "skincare",
+  mask: "skincare",
+  masks: "skincare",
+  gifts: "gift",
+  gifting: "gift",
+  hamper: "gift",
+  dates: "date",
+  pottery: "ceramic",
+  ceramics: "ceramic",
+  candles: "candle",
+  flowers: "flower",
+  bouquet: "flower",
+  watches: "watch",
+  rings: "ring",
+  necklaces: "necklace",
+  bracelets: "bracelet",
+  scarves: "scarf",
+  bags: "bag",
+  soaps: "soap",
+  spices: "spice",
+  teas: "tea",
+};
+
+/** Strip filler, singularise crudely, and resolve to a catalogue subject. */
+export function subjectFor(category: string): string | null {
+  const words = category
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !FILLER.has(w));
+
+  // Last word first: English puts the head noun at the end, so "Glass Bottle
+  // Collection" is about bottles and "Luxury Water Gifts" is about gifts.
+  for (const word of [...words].reverse()) {
+    const resolved = SYNONYMS[word] ?? word;
+    if (PHOTO_CATALOGUE[resolved]?.length) return resolved;
+
+    const singular = resolved.replace(/s$/, "");
+    const viaSingular = SYNONYMS[singular] ?? singular;
+    if (PHOTO_CATALOGUE[viaSingular]?.length) return viaSingular;
+  }
+  return null;
+}
+
+/**
+ * A stable photo URL for this product, or null.
+ *
+ * Keyed on the seed so the same product always shows the same photograph — the
+ * grid must not reshuffle between renders — while two products in one category
+ * still differ.
+ */
+export function photoFor(category: string, seed: string): string | null {
+  const subject = subjectFor(category);
+  if (!subject) return null;
+
+  const photos = PHOTO_CATALOGUE[subject]!;
+  const index = [...seed].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
+  return photos[index % photos.length] ?? null;
+}

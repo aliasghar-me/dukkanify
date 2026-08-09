@@ -4,9 +4,9 @@ import {
   SectionSchema,
   type SectionDef,
   type StoreDefinition,
-  CULTURAL_CATEGORIES,
 } from "@dukkanify/core";
 import type { AiCompletionRequest, AiProvider } from "./ai-provider.interface";
+import { archetypeFor, type StoreArchetype } from "./store-archetypes";
 
 /**
  * Deterministic provider used when AI_PROVIDER=mock (no API key required).
@@ -32,8 +32,11 @@ export class MockProvider implements AiProvider {
     if (current) return JSON.stringify(reviseSection(current));
 
     const isArabic = /ar-AE|arabic|عرب/i.test(req.user);
-    const brand = this.brandFrom(req.user);
-    const store = this.buildStore(brand, isArabic);
+    // What trade is this? A prompt about jewellery must not produce an oud
+    // house with the merchant's name on it.
+    const archetype = archetypeFor(req.user);
+    const brand = this.brandFrom(req.user, archetype, isArabic);
+    const store = this.buildStore(brand, isArabic, archetype);
     return JSON.stringify(store);
   }
 
@@ -58,24 +61,40 @@ export class MockProvider implements AiProvider {
     }
   }
 
-  private brandFrom(prompt: string): string {
-    const m = prompt.match(/(?:store|shop|brand)\s+(?:called|named)\s+([A-Za-z]+)/i);
-    if (m?.[1]) return m[1];
-    if (/perfume|oud|fragrance|عطر/i.test(prompt)) return "Noor";
-    if (/coffee|قهوة/i.test(prompt)) return "Qahwa";
-    return "Dukkan";
+  /** An explicitly named brand wins; otherwise the trade supplies one. */
+  private brandFrom(
+    prompt: string,
+    archetype: StoreArchetype,
+    isArabic: boolean,
+  ): string {
+    const named = prompt.match(/(?:store|shop|brand)\s+(?:called|named)\s+([A-Za-z]+)/i);
+    if (named?.[1]) return named[1];
+    return isArabic ? archetype.arabicBrand : archetype.brand;
   }
 
-  private buildStore(brand: string, isArabic: boolean): StoreDefinition {
-    const categories = ["Oud", "Perfume", "Bukhoor", "Gifts"];
+  private buildStore(
+    brand: string,
+    isArabic: boolean,
+    archetype: StoreArchetype,
+  ): StoreDefinition {
+    const categories = [...archetype.categories];
     const products = Array.from({ length: 8 }, (_, i) => {
-      const category = CULTURAL_CATEGORIES[i % 4] ?? "Perfume";
+      const category = categories[i % categories.length] ?? categories[0]!;
+      const noun = archetype.products[i % archetype.products.length] ?? category;
       return {
-        name: isArabic ? `${category} ${i + 1}` : `${brand} ${category} No.${i + 1}`,
+        // Two passes over the same nouns, so the second half reads as a
+        // continuation of a range rather than a duplicate of the first.
+        name: isArabic
+          ? `${noun} ${i + 1}`
+          : i < archetype.products.length
+            ? noun
+            : `${noun} No.${i + 1}`,
         description: isArabic
           ? "تركيبة فاخرة مستوحاة من التراث الإماراتي."
-          : "A refined composition inspired by Emirati heritage.",
-        priceMinor: (i + 3) * 5000,
+          : `A considered ${category.toLowerCase().replace(/s$/, "")} from ${brand}.`,
+        // Priced in the band its trade actually sells in: bottled water and
+        // fine jewellery cannot share one formula.
+        priceMinor: archetype.priceFrom + i * archetype.priceStep,
         category,
         imageSeed: `${slugify(brand)}-${i}`,
       };
@@ -84,9 +103,7 @@ export class MockProvider implements AiProvider {
     return {
       name: brand,
       slug: slugify(brand),
-      description: isArabic
-        ? "روائح خالدة مستوحاة من تراث الإمارات."
-        : "Timeless fragrances inspired by the heritage of the Emirates.",
+      description: isArabic ? archetype.arabicDescription : archetype.description,
       locale: isArabic ? "ar-AE" : "en-AE",
       direction: isArabic ? "rtl" : "ltr",
       currency: "AED",
@@ -113,13 +130,9 @@ export class MockProvider implements AiProvider {
           sections: [
             {
               type: "hero",
-              headline: isArabic
-                ? "اكتشف فن العطور العربية"
-                : "Discover the Art of Arabian Perfumery",
-              subheadline: isArabic
-                ? "روائح خالدة مستوحاة من تراث الإمارات."
-                : "Timeless fragrances inspired by the heritage of the Emirates.",
-              ctaLabel: isArabic ? "تسوّق الآن" : "Explore Collection",
+              headline: isArabic ? archetype.arabicHeadline : archetype.headline,
+              subheadline: isArabic ? archetype.arabicSubheadline : archetype.subheadline,
+              ctaLabel: isArabic ? archetype.arabicCta : archetype.cta,
             },
             {
               type: "categories",

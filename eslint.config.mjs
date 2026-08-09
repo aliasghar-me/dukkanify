@@ -73,6 +73,19 @@ export default tseslint.config(
     rules: { "no-console": "off" },
   },
 
+  // Development tooling that runs under Node, not in a browser or a Nest
+  // process. Declaring the real environment rather than switching `no-undef`
+  // off: these files genuinely have `fetch`, `process` and `console`, and
+  // anything else undefined should still be an error. Printing progress is
+  // their entire purpose.
+  {
+    files: ["**/scripts/*.mjs"],
+    languageOptions: {
+      globals: { fetch: "readonly", process: "readonly", console: "readonly" },
+    },
+    rules: { "no-console": "off" },
+  },
+
   // Next.js app: React, hooks, a11y and Next's own correctness rules.
   ...compat
     .extends("next/core-web-vitals")

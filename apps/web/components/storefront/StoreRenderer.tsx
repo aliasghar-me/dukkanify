@@ -145,6 +145,7 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
             <ProductImage
               seed={p.imageSeed}
               label={p.name}
+              category={p.category}
               accent={store.theme.palette.accent}
             />
             <div className="p-3">
