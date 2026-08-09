@@ -9,7 +9,6 @@ import {
   getMe,
   listStores,
   authUrl,
-  logoutUrl,
   type AuthProviders,
   type AuthUser,
   type StoreSummary,
@@ -18,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "@/components/i18n/LocaleProvider";
-import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { AppShell } from "@/components/shell/AppShell";
 
 /**
  * Post-authentication workspace. Greets the user ("Welcome Abdullah"), lists
@@ -26,7 +25,7 @@ import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
  * signed in, we prompt Google login.
  */
 export default function DashboardPage() {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [stores, setStores] = useState<StoreSummary[]>([]);
   /** Cursor for the next page, or null once the list is exhausted. */
@@ -130,37 +129,10 @@ export default function DashboardPage() {
   if (!user) return <SignIn providers={providers} onSignedIn={load} />;
 
   return (
-    <div className="min-h-screen bg-sand">
-      {/* The green band from the landing page carries through, so signing in
-          does not feel like arriving at a different product. */}
-      <header className="bg-oud px-4 py-4 sm:px-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between">
-          {/* One wordmark, in the language being read — the same fix the landing
-              page needed. Setting both scripts side by side shows off the
-              bilingual typography and leaves every visitor reading half a
-              brand. */}
-          <Link href="/" className="flex items-baseline gap-2.5">
-            {locale === "ar" ? (
-              <span className="font-kufi text-lg text-sand">{t("nav.brand")}</span>
-            ) : (
-              <span className="font-display font-semibold text-sand">
-                {t("nav.brand")}
-              </span>
-            )}
-          </Link>
-
-          <div className="flex items-center gap-3 text-pistachio">
-            <LanguageSwitcher compact />
-            <a
-              href={logoutUrl}
-              className="font-mono text-xs uppercase tracking-widest text-pistachio hover:text-sand"
-            >
-              {t("nav.logout")}
-            </a>
-          </div>
-        </div>
-      </header>
-
+    // The shell owns brand, navigation, language and account. The dashboard
+    // used to hand-roll all four, which is why logout existed here and nowhere
+    // else in the application.
+    <AppShell user={{ name: user.name, email: user.email }}>
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
         {/* A long first name and the CTA do not share a 320px line. */}
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -254,7 +226,7 @@ export default function DashboardPage() {
           )}
         </section>
       </main>
-    </div>
+    </AppShell>
   );
 }
 
