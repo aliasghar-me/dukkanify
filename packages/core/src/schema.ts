@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CURRENCIES, LOCALES, DIRECTIONS } from "./cultural";
+import { CURRENCIES, LOCALES, DIRECTIONS, directionForLocale } from "./cultural";
 import { STORE_CATEGORY_IDS } from "./store-categories";
 
 /**
@@ -174,7 +174,10 @@ export const StoreDefinitionSchema = z
   })
   .superRefine((store, ctx) => {
     // Business rule: RTL locales must declare rtl direction and vice-versa.
-    const expected = store.locale === "ar-AE" ? "rtl" : "ltr";
+    // Derived from the language rather than compared against "ar-AE": that
+    // comparison required an ar-SA store to be left-to-right, so a Saudi store
+    // that generation had correctly set to rtl was rejected on the way back in.
+    const expected = directionForLocale(store.locale);
     if (store.direction !== expected) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -208,6 +211,27 @@ export const StoreDefinitionSchema = z
           path: ["pages"],
           message: "home page must include a products section",
         });
+      }
+    }
+    // Business rule: a categories section may not advertise a category that
+    // nothing is filed under. The prompt asks for this and a real generation
+    // broke it anyway — a jewellery store listed "Gifts" with no gift in the
+    // catalogue, which is a nav link to an empty shelf. Stating it here means
+    // the repair pass fixes it instead of the shopper finding it.
+    const sold = new Set(store.products.map((p) => p.category));
+    for (const page of store.pages) {
+      for (const section of page.sections) {
+        if (section.type !== "categories") continue;
+        const dead = section.categories.filter((c) => !sold.has(c));
+        if (dead.length > 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["pages"],
+            message:
+              `categories section lists ${dead.map((d) => `"${d}"`).join(", ")}, ` +
+              "which no product belongs to — every listed category must be sold",
+          });
+        }
       }
     }
   });

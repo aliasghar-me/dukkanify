@@ -354,3 +354,71 @@ describe("GenerationInput contract", () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe("StoreDefinition — categories must be sold", () => {
+  /**
+   * A valid store whose home page advertises `listed` while its eight products
+   * are spread across `sold`. A categories section needs at least two entries,
+   * so both arrays are plural in every case here.
+   */
+  function storeWithCategories(listed: string[], sold: string[]) {
+    const store = validStore();
+    store.products = store.products.map((p, i) => ({
+      ...p,
+      category: sold[i % sold.length]!,
+    }));
+    const home = store.pages.find((p) => p.type === "home")!;
+    home.sections = [
+      home.sections[0]!,
+      { type: "categories", title: "Shop by Category", categories: listed },
+      ...home.sections.slice(1),
+    ];
+    return store;
+  }
+
+  it("accepts a section listing only categories something is filed under", () => {
+    const result = StoreDefinitionSchema.safeParse(
+      storeWithCategories(["Perfume", "Oud"], ["Perfume", "Oud"]),
+    );
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects a category with nothing in it", () => {
+    // A real generation did this: a jewellery store listed "Gifts" and sold no
+    // gift. The nav link goes to an empty shelf, so it is caught here where the
+    // repair pass can still fix it.
+    const result = StoreDefinitionSchema.safeParse(
+      storeWithCategories(["Perfume", "Gifts"], ["Perfume"]),
+    );
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(JSON.stringify(result.error.issues)).toContain("Gifts");
+  });
+
+  it("is spelling-sensitive, because the renderer matches on the string", () => {
+    const result = StoreDefinitionSchema.safeParse(
+      storeWithCategories(["perfume", "Oud"], ["Perfume", "Oud"]),
+    );
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("StoreDefinition — direction follows the language", () => {
+  it("accepts a Saudi Arabic store as right-to-left", () => {
+    // The rule compared the locale against "ar-AE", so ar-SA was required to be
+    // left-to-right — and a correctly generated Saudi store was rejected on the
+    // way back in.
+    const store = validStore();
+    store.locale = "ar-SA";
+    store.direction = "rtl";
+    store.theme.typography = { headingFont: "Cairo", bodyFont: "Tajawal" };
+    expect(StoreDefinitionSchema.safeParse(store).success).toBe(true);
+  });
+
+  it("still refuses a left-to-right Arabic store", () => {
+    const store = validStore();
+    store.locale = "ar-SA";
+    store.direction = "ltr";
+    expect(StoreDefinitionSchema.safeParse(store).success).toBe(false);
+  });
+});
