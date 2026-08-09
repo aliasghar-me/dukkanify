@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { StoreStatus } from "@dukkanify/core";
 import { Button } from "@/components/ui/button";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * The builder's one persistent surface.
@@ -44,27 +46,60 @@ export function BuilderTopBar({
   /** Whether the store exists on the server yet. */
   saved: boolean;
 }) {
+  const { t } = useTranslation();
   const live = status === "published";
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-pistachio/15 bg-oud px-3 text-sand sm:px-4">
+      {/* A labelled control, not a lone arrow. The first version was an arrow
+          and a 60%-opacity mono caption, and it was reported as "no back
+          button" — which is the right verdict for something nobody can read.
+          It is a bordered button now, at body size, with the destination
+          named. The arrow is decoration on top of the word, never instead. */}
       <Link
         href="/dashboard"
-        className="group flex shrink-0 items-center gap-1.5 rounded px-1.5 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-sand/60 transition-colors hover:text-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        className="group flex shrink-0 items-center gap-2 rounded-md border border-pistachio/30 px-2.5 py-1.5 text-sm text-sand transition-colors hover:border-pistachio/60 hover:bg-sand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
       >
-        <span aria-hidden className="transition-transform group-hover:-translate-x-0.5">
+        <span
+          aria-hidden
+          className="transition-transform group-hover:-translate-x-0.5 rtl:rotate-180"
+        >
           ←
         </span>
-        <span className="hidden sm:inline">Dashboard</span>
+        <span className="hidden sm:inline">{t("builder.backToDashboard")}</span>
       </Link>
 
-      <span aria-hidden className="h-5 w-px shrink-0 bg-pistachio/20" />
+      <span aria-hidden className="hidden h-5 w-px shrink-0 bg-pistachio/20 lg:block" />
 
-      {/* The store's identity, not the app's. Once something is being built,
-          its name is the most useful thing to have on screen. */}
-      <div className="flex min-w-0 items-baseline gap-2">
-        <h1 className="truncate font-display text-sm text-sand sm:text-base">
-          {storeName ?? "Dukkanify Builder"}
+      {/* Breadcrumb, so the merchant can see where they are rather than infer
+          it. The store's own name, never a fixed one. */}
+      <nav aria-label="Breadcrumb" className="hidden min-w-0 lg:block">
+        <ol className="flex items-baseline gap-1.5 text-sm">
+          <li className="shrink-0 text-sand/45">{t("nav.dashboard")}</li>
+          <li aria-hidden className="text-sand/25 rtl:rotate-180">
+            /
+          </li>
+          <li className="min-w-0">
+            <span className="truncate font-display text-sand">
+              {storeName ?? t("builder.untitled")}
+            </span>
+          </li>
+          {storeName && (
+            <>
+              <li aria-hidden className="text-sand/25 rtl:rotate-180">
+                /
+              </li>
+              <li className="shrink-0 text-sand/45">{t("builder.breadcrumbEditor")}</li>
+            </>
+          )}
+        </ol>
+      </nav>
+
+      {/* Narrow screens get the name alone: a three-level breadcrumb in 375px
+          is a scrollbar, not context. */}
+      <div className="flex min-w-0 items-baseline gap-2 lg:hidden">
+        <h1 className="truncate font-display text-sm text-sand">
+          {storeName ?? t("builder.untitled")}
         </h1>
         {storeName && (
           <span
@@ -72,7 +107,11 @@ export function BuilderTopBar({
               live ? "text-pistachio" : "text-sand/40"
             }`}
           >
-            {live ? "Live" : saved ? "Draft" : "Unsaved"}
+            {live
+              ? t("builder.statusLive")
+              : saved
+                ? t("builder.statusDraft")
+                : t("builder.statusUnsaved")}
           </span>
         )}
       </div>
@@ -82,7 +121,7 @@ export function BuilderTopBar({
             resolves it — rather than as a banner competing with the preview. */}
         {dirty && saved && (
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-gold/80 sm:inline">
-            Unsaved changes
+            {t("builder.unsavedChanges")}
           </span>
         )}
 
@@ -92,18 +131,23 @@ export function BuilderTopBar({
             target="_blank"
             className="hidden rounded px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-sand/60 underline-offset-4 transition-colors hover:text-sand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold md:inline"
           >
-            View live ↗
+            {t("builder.viewLive")} ↗
           </Link>
         )}
 
         <div className="flex items-center rounded-md border border-pistachio/20">
-          <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}>
+          <IconButton label={t("builder.undo")} disabled={!canUndo} onClick={onUndo}>
             ↶
           </IconButton>
           <span aria-hidden className="h-5 w-px bg-pistachio/20" />
-          <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}>
+          <IconButton label={t("builder.redo")} disabled={!canRedo} onClick={onRedo}>
             ↷
           </IconButton>
+        </div>
+
+        <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-pistachio/20 md:block" />
+        <div className="hidden text-sand md:block">
+          <LanguageSwitcher compact />
         </div>
 
         <Button
@@ -113,7 +157,7 @@ export function BuilderTopBar({
           size="sm"
           className="px-3"
         >
-          {saved ? "Save" : "Save store"}
+          {saved ? t("builder.save") : t("builder.saveStore")}
         </Button>
 
         {saved && (
@@ -124,7 +168,7 @@ export function BuilderTopBar({
             size="sm"
             className="hidden border-pistachio/25 bg-transparent px-3 text-sand hover:bg-sand/10 hover:text-sand sm:inline-flex"
           >
-            {live ? "Unpublish" : "Publish"}
+            {live ? t("builder.unpublish") : t("builder.publish")}
           </Button>
         )}
       </div>
