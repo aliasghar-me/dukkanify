@@ -227,7 +227,7 @@ export class AiGenerationService {
   ): { ok: true; store: StoreDefinition } | { ok: false; issues: string } {
     const json = this.extractJson(raw);
     if (json === null) return { ok: false, issues: "no JSON object found in output" };
-    const result = parseStoreDefinition(json);
+    const result = parseStoreDefinition(dropUnsoldCategories(json));
     if (result.ok) return { ok: true, store: result.store };
     const issues = result.issues
       .map((i) => `${i.path.join(".") || "<root>"}: ${i.message}`)
@@ -297,4 +297,53 @@ function withArabicFonts(theme: StoreDefinition["theme"]): StoreDefinition["them
       bodyFont: supportsArabic(bodyFont) ? bodyFont : "Tajawal",
     },
   };
+}
+
+/**
+ * Removes categories nothing is filed under, before validation sees them.
+ *
+ * The contract forbids a categories section advertising a category no product
+ * belongs to — it is a nav link to an empty shelf. The model breaks that rule
+ * often enough to matter: a Riyadh jewellery house listed "Gifts" and sold no
+ * gift, twice in a row, so the store was refused and the merchant got an error
+ * for a defect three characters wide.
+ *
+ * Re-prompting to delete a string is the wrong tool. It costs a round trip, it
+ * doubles latency, and it can fail again. This is a mechanical inconsistency
+ * with exactly one correct resolution, so it is resolved here and the schema
+ * rule stays as the guarantee rather than the mechanism.
+ *
+ * Deliberately conservative: nothing is invented, only dropped, and a section
+ * that would fall below the two-category minimum is left untouched so the
+ * validator still rejects it. Malformed input is passed straight through —
+ * this is not the place that decides what a valid store looks like.
+ */
+function dropUnsoldCategories(json: unknown): unknown {
+  if (typeof json !== "object" || json === null) return json;
+  const store = json as Record<string, unknown>;
+  if (!Array.isArray(store.products) || !Array.isArray(store.pages)) return json;
+
+  const sold = new Set(
+    store.products
+      .map((p) => (p as Record<string, unknown>)?.category)
+      .filter((c): c is string => typeof c === "string"),
+  );
+
+  const pages = store.pages.map((page) => {
+    const p = page as Record<string, unknown>;
+    if (!Array.isArray(p.sections)) return page;
+
+    const sections = p.sections.map((section) => {
+      const s = section as Record<string, unknown>;
+      if (s?.type !== "categories" || !Array.isArray(s.categories)) return section;
+
+      const kept = s.categories.filter((c) => typeof c === "string" && sold.has(c));
+      if (kept.length === s.categories.length || kept.length < 2) return section;
+      return { ...s, categories: kept };
+    });
+
+    return { ...p, sections };
+  });
+
+  return { ...store, pages };
 }

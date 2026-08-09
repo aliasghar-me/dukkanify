@@ -370,12 +370,16 @@ describe("AiGenerationService — market normalisation", () => {
     expect(result.currency).toBe("AED");
   });
 
-  it("derives direction from the language, not from one hard-coded locale", async () => {
-    // ar-SA is right-to-left for exactly the same reason ar-AE is. Comparing
-    // against "ar-AE" alone rendered a Saudi store left-to-right.
+  it("gives a Saudi store RTL and an Arabic-capable type stack", async () => {
+    // ar-SA is right-to-left for the same reason ar-AE is. The fixture declares
+    // rtl because the contract now insists on it — this used to pass an
+    // ar-SA/ltr store, which the schema wrongly accepted and normalise then
+    // silently contradicted. What is still worth asserting is the font swap:
+    // Playfair Display has no Arabic glyphs, so an ar-SA store keeping it
+    // renders as browser fallback.
     const store = validStore();
     store.locale = "ar-SA";
-    store.direction = "ltr";
+    store.direction = "rtl";
     const { service } = makeService(scriptedProvider(JSON.stringify(store)));
 
     const result = await service.generate({
@@ -383,8 +387,8 @@ describe("AiGenerationService — market normalisation", () => {
     });
 
     expect(result.direction).toBe("rtl");
-    // And an RTL store must not keep a Latin-only type stack.
     expect(["Cairo", "Tajawal"]).toContain(result.theme.typography.headingFont);
+    expect(["Cairo", "Tajawal"]).toContain(result.theme.typography.bodyFont);
   });
 
   it("leaves a Latin store's direction and fonts alone", async () => {
@@ -394,5 +398,66 @@ describe("AiGenerationService — market normalisation", () => {
 
     expect(result.direction).toBe("ltr");
     expect(result.theme.typography.headingFont).toBe("Playfair Display");
+  });
+});
+
+describe("AiGenerationService — dead category links", () => {
+  /** A store whose home page advertises one category nothing is filed under. */
+  function storeWithDeadLink() {
+    const store = validStore();
+    store.products = store.products.map((p, i) => ({
+      ...p,
+      category: i < 4 ? "Perfume" : "Oud",
+    }));
+    const home = store.pages[0]!;
+    home.sections = [
+      home.sections[0]!,
+      {
+        type: "categories",
+        title: "Our Collections",
+        categories: ["Perfume", "Oud", "Gifts"],
+      },
+      ...home.sections.slice(1),
+    ] as never;
+    return store;
+  }
+
+  it("drops the empty category instead of spending a repair pass on it", async () => {
+    const provider = scriptedProvider(JSON.stringify(storeWithDeadLink()));
+    const { service } = makeService(provider);
+
+    const result = await service.generate({ prompt: "Create a perfume store." });
+
+    const section = result.pages[0]!.sections.find((s) => s.type === "categories");
+    expect(section?.type === "categories" && section.categories).toEqual([
+      "Perfume",
+      "Oud",
+    ]);
+    // One call, not two: re-prompting to delete a string is not worth a round trip.
+    expect(provider.calls).toHaveLength(1);
+  });
+
+  it("leaves a section alone when dropping would take it below the minimum", async () => {
+    // Two categories is the floor. Healing into an invalid store would trade a
+    // dead link for a rejected one, so the validator handles this case instead.
+    const store = validStore();
+    store.products = store.products.map((p) => ({ ...p, category: "Perfume" }));
+    store.pages[0]!.sections = [
+      store.pages[0]!.sections[0]!,
+      { type: "categories", title: "Collections", categories: ["Perfume", "Gifts"] },
+      ...store.pages[0]!.sections.slice(1),
+    ] as never;
+
+    const { service } = makeService(scriptedProvider(JSON.stringify(store), "{}"));
+    await expect(
+      service.generate({ prompt: "Create a perfume store." }),
+    ).rejects.toThrow();
+  });
+
+  it("passes malformed output straight through to the validator", async () => {
+    const { service } = makeService(scriptedProvider('{"products":"eight"}', "{}"));
+    await expect(
+      service.generate({ prompt: "Create a perfume store." }),
+    ).rejects.toThrow();
   });
 });
