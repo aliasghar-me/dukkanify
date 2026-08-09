@@ -91,10 +91,16 @@ export class GoogleCallbackGuard extends ConfiguredGoogleGuard {
     // Google. Clearing it with the session cookie's raw options therefore left
     // it in place under COOKIE_SAMESITE=strict, and the single-use guarantee
     // died silently — the same class of mismatch documented on `logout`.
-    res.clearCookie(
-      OAUTH_STATE_COOKIE,
-      oauthStateCookieOptions(sessionCookieOptions(config)),
+    //
+    // `maxAge` is dropped: Express recomputes `expires` from it, so passing the
+    // set-options wholesale replaces the deletion's epoch expiry with one ten
+    // minutes in the future — re-setting an empty cookie rather than removing
+    // it. The value being blank still defeats verification, so the single-use
+    // property held either way, but the cookie lingered.
+    const { maxAge: _lifetime, ...clearOptions } = oauthStateCookieOptions(
+      sessionCookieOptions(config),
     );
+    res.clearCookie(OAUTH_STATE_COOKIE, clearOptions);
 
     if (!result.ok) throw new OAuthStateInvalidError(result.reason);
 

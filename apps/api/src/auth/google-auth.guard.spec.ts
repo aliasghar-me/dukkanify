@@ -157,4 +157,14 @@ describe("GoogleCallbackGuard — finishing the flow", () => {
     expect(clearOptions.path).toBe(setOptions.path);
     expect(clearOptions.secure).toBe(setOptions.secure);
   });
+
+  it("deletes the cookie rather than re-setting an empty one", () => {
+    // Express derives `expires` from `maxAge`, so forwarding the set-options
+    // wholesale overwrites the deletion's epoch expiry with a future one and
+    // the cookie survives — empty, but present, for its full lifetime.
+    const { res } = attempt({ query: { state: "nonsense" } });
+    const clearOptions = res.clearCookie.mock.calls[0]![1] as Record<string, unknown>;
+
+    expect(clearOptions).not.toHaveProperty("maxAge");
+  });
 });
