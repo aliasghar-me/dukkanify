@@ -2,6 +2,7 @@
 
 import type { StoreStatus } from "@dukkanify/core";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Publish state and its one control.
@@ -21,12 +22,13 @@ export function PublishPanel({
   onToggle: () => void;
 }) {
   const live = status === "published";
+  const { t } = useTranslation();
 
   return (
     <div className="space-y-2 rounded-md border border-pistachio/20 p-3">
       <div className="flex items-center justify-between text-xs">
         <span className="font-mono uppercase tracking-widest text-pistachio/70">
-          Status
+          {t("publish.status")}
         </span>
         {/* Live is stated in the palette's emphasis colour; draft is stated
             quietly. The difference has to survive being read at a glance. */}
@@ -44,7 +46,7 @@ export function PublishPanel({
             : "w-full"
         }
       >
-        {live ? "Unpublish" : "Publish store"}
+        {live ? t("publish.unpublish") : t("publish.publishStore")}
       </Button>
       {live && (
         <a
@@ -53,7 +55,7 @@ export function PublishPanel({
           rel="noreferrer"
           className="block text-center text-xs text-gold underline"
         >
-          View live storefront →
+          {t("publish.viewLiveStorefront")} →
         </a>
       )}
     </div>

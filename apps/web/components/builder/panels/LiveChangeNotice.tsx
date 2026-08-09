@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Someone else changed this store while it is open here.
@@ -22,6 +23,8 @@ export function LiveChangeNotice({
   hasLocalEdits: boolean;
   onReload: () => void;
 }) {
+  const { t } = useTranslation();
+
   // Pistachio: news, not a demand. Saffron is reserved for the conflict prompt,
   // where the merchant actually has to choose something.
   return (
@@ -42,7 +45,7 @@ export function LiveChangeNotice({
         variant="outline"
         className="w-full border-pistachio/30 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
       >
-        Load the latest version
+        {t("live.loadLatest")}
       </Button>
     </div>
   );

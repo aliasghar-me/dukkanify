@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Shown when a save was refused because the store moved on in another tab.
@@ -21,6 +22,8 @@ export function ConflictPrompt({
   onReload: () => void;
   onOverwrite: () => void;
 }) {
+  const { t } = useTranslation();
+
   // Saffron, the same colour as every call to action in the product. A conflict
   // is not an error to read past — it is a decision being asked for, so it
   // wears the colour that means "act".
@@ -39,7 +42,7 @@ export function ConflictPrompt({
           variant="outline"
           className="flex-1 border-pistachio/30 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
         >
-          Reload theirs
+          {t("conflict.reloadTheirs")}
         </Button>
         <Button
           onClick={onOverwrite}
@@ -48,7 +51,7 @@ export function ConflictPrompt({
           variant="gold"
           className="flex-1"
         >
-          Overwrite
+          {t("conflict.overwrite")}
         </Button>
       </div>
     </div>

@@ -4,6 +4,7 @@ import type { PageDef, SectionDef, StoreDefinition } from "@dukkanify/core";
 import { Button } from "@/components/ui/button";
 import { Field, Group } from "./controls";
 import { SectionFields } from "./SectionFields";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Why regeneration is offered per section but only for a saved, unmodified
@@ -30,6 +31,7 @@ export function PageFields({
   onChange: (next: StoreDefinition, coalesceKey?: string) => void;
   regeneration?: SectionRegeneration;
 }) {
+  const { t } = useTranslation();
   /** Replaces one section on one page, leaving every other page untouched. */
   function updateSection(index: number, patch: Partial<SectionDef>, field: string) {
     onChange(
@@ -53,7 +55,7 @@ export function PageFields({
   return (
     <Group label={`Page — ${page.title}`} defaultOpen>
       <Field
-        label="Page title"
+        label={t("editor.pageTitle")}
         value={page.title}
         onChange={(title) =>
           onChange(

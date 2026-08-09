@@ -5,6 +5,7 @@ import type { StoreDefinition } from "@dukkanify/core";
 import { Button } from "@/components/ui/button";
 import { Field, Group } from "./controls";
 import { countOccurrences, renameThroughout } from "../renameStore";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Store-level identity: name and description, plus the rename-propagation
@@ -22,15 +23,16 @@ export function StoreFields({
   store: StoreDefinition;
   onChange: (next: StoreDefinition, coalesceKey?: string) => void;
 }) {
+  const { t } = useTranslation();
   /** The name as it was when the field was last focused. */
   const [nameBefore, setNameBefore] = useState(store.name);
   const staleMentions =
     nameBefore !== store.name ? countOccurrences(store, nameBefore) : 0;
 
   return (
-    <Group label="Store" defaultOpen>
+    <Group label={t("editor.store")} defaultOpen>
       <Field
-        label="Store name"
+        label={t("editor.storeName")}
         value={store.name}
         onFocus={() => setNameBefore(store.name)}
         onChange={(name) => onChange({ ...store, name }, "store.name")}
@@ -61,7 +63,7 @@ export function StoreFields({
       )}
 
       <Field
-        label="Description"
+        label={t("editor.description")}
         value={store.description}
         multiline
         onChange={(description) =>

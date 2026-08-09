@@ -3,6 +3,7 @@
 import type { StoreDefinition, Theme } from "@dukkanify/core";
 import { BODY_FONTS, HEADING_FONTS, PALETTE_ROLES, RADII } from "@dukkanify/core";
 import { ColorField, Group, SelectField } from "./controls";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Design tokens.
@@ -19,12 +20,13 @@ export function ThemeFields({
   store: StoreDefinition;
   onChange: (next: StoreDefinition, coalesceKey?: string) => void;
 }) {
+  const { t } = useTranslation();
   function updateTheme(patch: Partial<Theme>, coalesceKey?: string) {
     onChange({ ...store, theme: { ...store.theme, ...patch } }, coalesceKey);
   }
 
   return (
-    <Group label="Theme">
+    <Group label={t("editor.theme")}>
       <div className="grid grid-cols-2 gap-2">
         {PALETTE_ROLES.map((role) => (
           <ColorField
@@ -41,7 +43,7 @@ export function ThemeFields({
         ))}
       </div>
       <SelectField
-        label="Heading font"
+        label={t("editor.headingFont")}
         value={store.theme.typography.headingFont}
         options={HEADING_FONTS}
         onChange={(headingFont) =>
@@ -49,7 +51,7 @@ export function ThemeFields({
         }
       />
       <SelectField
-        label="Body font"
+        label={t("editor.bodyFont")}
         value={store.theme.typography.bodyFont}
         options={BODY_FONTS}
         onChange={(bodyFont) =>
@@ -57,7 +59,7 @@ export function ThemeFields({
         }
       />
       <SelectField
-        label="Corner radius"
+        label={t("editor.radius")}
         value={store.theme.radius}
         options={RADII}
         onChange={(radius) => updateTheme({ radius })}

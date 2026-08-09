@@ -17,15 +17,18 @@ import { ConflictPrompt } from "./panels/ConflictPrompt";
 import { LiveChangeNotice } from "./panels/LiveChangeNotice";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
+import type { TranslationKey } from "@/lib/i18n/dictionaries";
 
-const STAGE_LABELS: Partial<Record<GenerationStage, string>> = {
-  generation_started: "Understanding your request",
-  theme_generated: "Creating visual identity",
-  categories_generated: "Curating categories",
-  products_generated: "Generating products",
-  pages_generated: "Building pages",
-  validating: "Validating the store",
-  generation_completed: "Store ready",
+/** Milestone → dictionary key. The stage itself is a contract value, not copy. */
+const STAGE_KEYS: Partial<Record<GenerationStage, TranslationKey>> = {
+  generation_started: "stage.started",
+  theme_generated: "stage.theme",
+  categories_generated: "stage.categories",
+  products_generated: "stage.products",
+  pages_generated: "stage.pages",
+  validating: "stage.validating",
+  generation_completed: "stage.completed",
 };
 
 /**
@@ -36,12 +39,17 @@ const STAGE_LABELS: Partial<Record<GenerationStage, string>> = {
  * a merchant who wants a specific market whatever they wrote, and they are the
  * two this product is positioned around.
  */
-const MARKET_PINS: ReadonlyArray<{ id: Locale | "auto"; label: string; flag: string }> = [
+const MARKET_PINS: ReadonlyArray<{
+  id: Locale | "auto";
+  key: TranslationKey;
+  flag: string;
+}> = [
   // The flag is a hint, not the label: a flag alone names a country rather
-  // than a language, and it is unreadable to a screen reader.
-  { id: "auto", label: "Auto", flag: "\u2726" },
-  { id: "en-AE", label: "English", flag: "\uD83C\uDDEC\uD83C\uDDE7" },
-  { id: "ar-AE", label: "العربية", flag: "\uD83C\uDDE6\uD83C\uDDEA" },
+  // than a language, and it is unreadable to a screen reader. "Auto" is
+  // translated; the two language names are not — a language names itself.
+  { id: "auto", key: "builder.marketAuto", flag: "\u2726" },
+  { id: "en-AE", key: "nav.languageEnglish", flag: "\uD83C\uDDEC\uD83C\uDDE7" },
+  { id: "ar-AE", key: "nav.languageArabic", flag: "\uD83C\uDDE6\uD83C\uDDEA" },
 ];
 
 /**
@@ -60,6 +68,7 @@ const MARKET_PINS: ReadonlyArray<{ id: Locale | "auto"; label: string; flag: str
 export function BuilderClient({ storeId }: { storeId?: string }) {
   const [prompt, setPrompt] = useState("");
   const [category, setCategory] = useState<StoreCategoryId | null>(null);
+  const { t, locale } = useTranslation();
   const builder = useStoreBuilder(storeId);
   const { store, saved, busy } = builder;
 
@@ -109,13 +118,13 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                     onClick={() => setCategory(null)}
                     className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70 transition-colors hover:text-pistachio focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                   >
-                    ← All categories
+                    ← {t("builder.allCategories")}
                   </button>
                   <h1 className="mt-2 font-display text-xl font-semibold text-sand">
-                    {chosen.name}
+                    {locale === "ar" ? chosen.nameAr : chosen.name}
                   </h1>
                   <p className="mt-1 text-sm text-sand/65">
-                    Describe the store you want to create.
+                    {t("builder.describeStore")}
                   </p>
                 </>
               ) : (
@@ -124,12 +133,9 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                     heading is set in plaster and carries its weight
                     typographically. */}
                   <h1 className="font-display text-xl font-semibold text-sand">
-                    Dukkanify Builder
+                    {t("builder.untitled")}
                   </h1>
-                  <p className="mt-1 text-sm text-sand/65">
-                    Describe your shop. The AI produces a validated store; you edit it
-                    live.
-                  </p>
+                  <p className="mt-1 text-sm text-sand/65">{t("builder.tagline")}</p>
                 </>
               )}
             </div>
@@ -140,7 +146,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
               htmlFor="store-prompt"
               className="font-mono text-xs uppercase tracking-[0.2em] text-pistachio"
             >
-              Prompt
+              {t("builder.prompt")}
             </label>
             <Textarea
               id="store-prompt"
@@ -148,13 +154,18 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
               onChange={(e) => setPrompt(e.target.value)}
               rows={5}
               placeholder={
-                chosen?.examples[0] ?? "Describe the store you want to create."
+                (locale === "ar" ? chosen?.examplesAr[0] : chosen?.examples[0]) ??
+                t("builder.describeStore")
               }
               className="border-pistachio/25 bg-sand/10 text-sand placeholder:text-sand/40"
             />
             {/* Saffron belongs to Generate alone. A selected toggle painted the
                 same colour makes two things compete to be the thing you press. */}
-            <div className="flex gap-2 text-sm" role="group" aria-label="Store language">
+            <div
+              className="flex gap-2 text-sm"
+              role="group"
+              aria-label={t("builder.storeLanguage")}
+            >
               {MARKET_PINS.map((pin) => (
                 <Button
                   key={pin.id}
@@ -171,7 +182,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                   <span aria-hidden className="me-1.5">
                     {pin.flag}
                   </span>
-                  {pin.label}
+                  {t(pin.key)}
                 </Button>
               ))}
             </div>
@@ -181,7 +192,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
               variant="gold"
               className="w-full"
             >
-              {busy ? "Generating…" : "Generate store"}
+              {busy ? t("builder.generating") : t("builder.generate")}
             </Button>
 
             {/* Examples, never templates: pressing one fills the box and the model
@@ -191,20 +202,22 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
             {!store && chosen && (
               <div className="pt-2">
                 <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70">
-                  Or start from
+                  {t("builder.orStartFrom")}
                 </p>
                 <ul className="mt-2 space-y-1.5">
-                  {chosen.examples.map((example) => (
-                    <li key={example}>
-                      <button
-                        type="button"
-                        onClick={() => setPrompt(example)}
-                        className="w-full rounded border border-pistachio/20 px-2.5 py-2 text-start text-xs leading-relaxed text-sand/70 transition-colors hover:border-pistachio/45 hover:bg-sand/10 hover:text-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                      >
-                        {example}
-                      </button>
-                    </li>
-                  ))}
+                  {(locale === "ar" ? chosen.examplesAr : chosen.examples).map(
+                    (example) => (
+                      <li key={example}>
+                        <button
+                          type="button"
+                          onClick={() => setPrompt(example)}
+                          className="w-full rounded border border-pistachio/20 px-2.5 py-2 text-start text-xs leading-relaxed text-sand/70 transition-colors hover:border-pistachio/45 hover:bg-sand/10 hover:text-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                        >
+                          {example}
+                        </button>
+                      </li>
+                    ),
+                  )}
                 </ul>
               </div>
             )}
@@ -216,7 +229,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
             <ul className="space-y-1 text-sm" aria-live="polite">
               {builder.progress.map((s, i) => (
                 <li key={i} className="text-sand/80">
-                  {STAGE_LABELS[s] ? `✓ ${STAGE_LABELS[s]}` : s}
+                  {STAGE_KEYS[s] ? `✓ ${t(STAGE_KEYS[s])}` : s}
                 </li>
               ))}
             </ul>
@@ -326,6 +339,8 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
  * deliberate act of starting over.
  */
 function PromptPanel({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const { t } = useTranslation();
+
   if (open) return <div className="space-y-2">{children}</div>;
 
   return (
@@ -334,7 +349,7 @@ function PromptPanel({ open, children }: { open: boolean; children: React.ReactN
         <span aria-hidden className="me-1.5 inline-block group-open:rotate-90">
           ›
         </span>
-        Start over from a new description
+        {t("builder.startOver")}
       </summary>
       <div className="mt-3 space-y-2">{children}</div>
     </details>

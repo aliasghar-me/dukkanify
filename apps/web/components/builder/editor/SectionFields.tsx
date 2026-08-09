@@ -2,6 +2,7 @@
 
 import type { SectionDef } from "@dukkanify/core";
 import { Field } from "./controls";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Fields for one section, chosen by its `type`.
@@ -18,23 +19,24 @@ export function SectionFields({
   /** `field` names the edited property, so each one is its own undo step. */
   onChange: (patch: Partial<SectionDef>, field: string) => void;
 }) {
+  const { t } = useTranslation();
   switch (section.type) {
     case "hero":
       return (
         <>
           <Field
-            label="Headline"
+            label={t("editor.headline")}
             value={section.headline}
             onChange={(headline) => onChange({ headline }, "headline")}
           />
           <Field
-            label="Subheadline"
+            label={t("editor.subheadline")}
             value={section.subheadline}
             multiline
             onChange={(subheadline) => onChange({ subheadline }, "subheadline")}
           />
           <Field
-            label="Button label"
+            label={t("editor.buttonLabel")}
             value={section.ctaLabel}
             onChange={(ctaLabel) => onChange({ ctaLabel }, "ctaLabel")}
           />
@@ -45,12 +47,12 @@ export function SectionFields({
       return (
         <>
           <Field
-            label="Title"
+            label={t("editor.title")}
             value={section.title}
             onChange={(title) => onChange({ title }, "title")}
           />
           <Field
-            label="Categories (comma separated)"
+            label={t("editor.categoriesHint")}
             value={section.categories.join(", ")}
             onChange={(value) =>
               onChange(
@@ -70,7 +72,7 @@ export function SectionFields({
     case "products":
       return (
         <Field
-          label="Title"
+          label={t("editor.title")}
           value={section.title}
           onChange={(title) => onChange({ title }, "title")}
         />
@@ -80,12 +82,12 @@ export function SectionFields({
       return (
         <>
           <Field
-            label="Title"
+            label={t("editor.title")}
             value={section.title}
             onChange={(title) => onChange({ title }, "title")}
           />
           <Field
-            label="Body"
+            label={t("editor.body")}
             value={section.body}
             multiline
             rows={5}
@@ -98,22 +100,22 @@ export function SectionFields({
       return (
         <>
           <Field
-            label="Title"
+            label={t("editor.title")}
             value={section.title}
             onChange={(title) => onChange({ title }, "title")}
           />
           <Field
-            label="Email"
+            label={t("editor.email")}
             value={section.email}
             onChange={(email) => onChange({ email }, "email")}
           />
           <Field
-            label="Phone"
+            label={t("editor.phone")}
             value={section.phone}
             onChange={(phone) => onChange({ phone }, "phone")}
           />
           <Field
-            label="Address"
+            label={t("editor.address")}
             value={section.address}
             multiline
             onChange={(address) => onChange({ address }, "address")}
@@ -125,7 +127,7 @@ export function SectionFields({
       return (
         <>
           <Field
-            label="Title"
+            label={t("editor.title")}
             value={section.title}
             onChange={(title) => onChange({ title }, "title")}
           />

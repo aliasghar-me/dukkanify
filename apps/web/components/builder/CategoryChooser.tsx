@@ -1,6 +1,7 @@
 "use client";
 
 import { STORE_CATEGORIES, type StoreCategoryId } from "@dukkanify/core";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * "What kind of business are you building?" — the first real interaction in the
@@ -20,18 +21,19 @@ export function CategoryChooser({
 }: {
   onSelect: (id: StoreCategoryId) => void;
 }) {
+  const { t, locale } = useTranslation();
+
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-14 sm:px-8 sm:py-20">
       <header className="max-w-xl">
         <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-pistachio/70">
-          Create your store
+          {t("builder.chooseCategoryEyebrow")}
         </p>
         <h1 className="mt-3 font-display text-3xl leading-[1.1] text-sand sm:text-4xl">
-          What kind of business are you building?
+          {t("builder.chooseCategoryTitle")}
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-sand/60">
-          Pick the trade. You&rsquo;ll describe the shop itself next — the AI reads your
-          words for the rest.
+          {t("builder.chooseCategoryHint")}
         </p>
       </header>
 
@@ -69,9 +71,11 @@ export function CategoryChooser({
                   {String(index + 1).padStart(2, "0")}
                 </span>
               </div>
-              <h2 className="mt-1 font-display text-base text-sand">{category.name}</h2>
+              <h2 className="mt-1 font-display text-base text-sand">
+                {locale === "ar" ? category.nameAr : category.name}
+              </h2>
               <p className="text-[13px] leading-relaxed text-sand/55">
-                {category.description}
+                {locale === "ar" ? category.descriptionAr : category.description}
               </p>
             </button>
           </li>

@@ -17,6 +17,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 
 /**
  * Post-authentication workspace. Greets the user ("Welcome Abdullah"), lists
@@ -24,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
  * signed in, we prompt Google login.
  */
 export default function DashboardPage() {
+  const { t, locale } = useTranslation();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [stores, setStores] = useState<StoreSummary[]>([]);
   /** Cursor for the next page, or null once the list is exhausted. */
@@ -59,13 +62,13 @@ export default function DashboardPage() {
         setFailure(
           error instanceof ApiError
             ? error
-            : new ApiError(0, "internal_error", "Something went wrong."),
+            : new ApiError(0, "internal_error", t("dashboard.genericError")),
         );
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   /**
    * Append the next page. A failure here shows inline rather than through
@@ -82,12 +85,12 @@ export default function DashboardPage() {
       setNextCursor(page.nextCursor);
     } catch (error) {
       setMoreError(
-        error instanceof ApiError ? error.message : "Could not load more stores.",
+        error instanceof ApiError ? error.message : t("dashboard.loadMoreError"),
       );
     } finally {
       setLoadingMore(false);
     }
-  }, [nextCursor]);
+  }, [nextCursor, t]);
 
   useEffect(() => {
     void load();
@@ -100,7 +103,7 @@ export default function DashboardPage() {
         role="status"
         aria-live="polite"
       >
-        Loading…
+        {t("dashboard.loading")}
       </div>
     );
   }
@@ -109,17 +112,15 @@ export default function DashboardPage() {
     return (
       <div className="grid min-h-screen place-items-center bg-sand px-6">
         <div className="max-w-md text-center">
-          <h1 className="text-2xl font-bold text-oud">
-            We couldn&apos;t load your stores
-          </h1>
+          <h1 className="text-2xl font-bold text-oud">{t("dashboard.loadFailed")}</h1>
           <p className="mt-3 text-muted-foreground">{failure.message}</p>
           {failure.requestId && (
             <p className="mt-4 font-mono text-xs text-muted-foreground/70">
-              Reference: {failure.requestId}
+              {t("system.errorReference")}: {failure.requestId}
             </p>
           )}
           <Button onClick={() => void load()} variant="gold" className="mt-8">
-            Try again
+            {t("system.tryAgain")}
           </Button>
         </div>
       </div>
@@ -134,18 +135,29 @@ export default function DashboardPage() {
           does not feel like arriving at a different product. */}
       <header className="bg-oud px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
-          <span className="flex items-baseline gap-2.5">
-            <span className="font-display font-semibold text-sand">Dukkanify</span>
-            <span lang="ar" dir="rtl" className="font-kufi text-sm text-pistachio">
-              دُكّانِفاي
-            </span>
-          </span>
-          <a
-            href={logoutUrl}
-            className="font-mono text-xs uppercase tracking-widest text-pistachio hover:text-sand"
-          >
-            Log out
-          </a>
+          {/* One wordmark, in the language being read — the same fix the landing
+              page needed. Setting both scripts side by side shows off the
+              bilingual typography and leaves every visitor reading half a
+              brand. */}
+          <Link href="/" className="flex items-baseline gap-2.5">
+            {locale === "ar" ? (
+              <span className="font-kufi text-lg text-sand">{t("nav.brand")}</span>
+            ) : (
+              <span className="font-display font-semibold text-sand">
+                {t("nav.brand")}
+              </span>
+            )}
+          </Link>
+
+          <div className="flex items-center gap-3 text-pistachio">
+            <LanguageSwitcher compact />
+            <a
+              href={logoutUrl}
+              className="font-mono text-xs uppercase tracking-widest text-pistachio hover:text-sand"
+            >
+              {t("nav.logout")}
+            </a>
+          </div>
         </div>
       </header>
 
@@ -153,20 +165,20 @@ export default function DashboardPage() {
         {/* A long first name and the CTA do not share a 320px line. */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="font-display text-2xl font-semibold text-oud sm:text-3xl">
-            Welcome {user.name.split(" ")[0]}
+            {t("dashboard.welcome")} {user.name.split(" ")[0]}
           </h1>
           <Button asChild variant="gold">
-            <Link href="/builder">+ Create Store</Link>
+            <Link href="/builder">+ {t("dashboard.createStore")}</Link>
           </Button>
         </div>
 
         <section className="mt-10">
           <h2 className="mb-4 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
-            Your stores
+            {t("dashboard.yourStores")}
           </h2>
           {stores.length === 0 ? (
             <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
-              No stores yet. Click “Create Store” to generate your first one.
+              {t("dashboard.emptyTitle")}
             </div>
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2">
@@ -192,14 +204,19 @@ export default function DashboardPage() {
                             {s.name}
                           </Link>
                         </span>
-                        <Badge className="shrink-0">{s.status}</Badge>
+                        <Badge className="shrink-0">
+                          {s.status === "published"
+                            ? t("publish.live")
+                            : t("publish.draft")}
+                        </Badge>
                       </div>
                       <p className="mt-1 truncate text-sm text-muted-foreground">
                         /{s.slug}
                       </p>
                       <div className="mt-2 flex items-center justify-between">
                         <p className="text-xs text-muted-foreground">
-                          Updated {new Date(s.updatedAt).toLocaleDateString()}
+                          {t("dashboard.updated")}{" "}
+                          {new Date(s.updatedAt).toLocaleDateString()}
                         </p>
                         {s.status === "published" && (
                           // Sits above the stretched link so it wins the click.
@@ -207,7 +224,7 @@ export default function DashboardPage() {
                             href={`/store/${encodeURIComponent(s.slug)}`}
                             className="relative z-10 text-xs text-gold underline"
                           >
-                            View live →
+                            {t("dashboard.viewLive")} →
                           </Link>
                         )}
                       </div>
@@ -225,7 +242,7 @@ export default function DashboardPage() {
                 disabled={loadingMore}
                 variant="outline"
               >
-                {loadingMore ? "Loading…" : "Load more"}
+                {loadingMore ? t("dashboard.loading") : t("dashboard.loadMore")}
               </Button>
             </div>
           )}
@@ -256,6 +273,7 @@ function SignIn({
   providers: AuthProviders | null;
   onSignedIn: () => void | Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -271,7 +289,7 @@ function SignIn({
       await devLogin();
       await onSignedIn();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not sign in.");
+      setError(err instanceof ApiError ? err.message : t("auth.signInError"));
     } finally {
       setBusy(false);
     }
@@ -284,19 +302,17 @@ function SignIn({
           دُكّانِفاي
         </p>
         <h1 className="mt-2 font-display text-2xl font-semibold text-sand">
-          Sign in to Dukkanify
+          {t("auth.signInTitle")}
         </h1>
         {/* There is no separate sign-up because there is no separate account to
             create: the first Google login upserts the user. Saying so is better
             than adding a second button that would do exactly the same thing —
             people look for "sign up" and conclude it is missing. */}
-        <p className="mt-2 text-sm text-sand/60">
-          New here? Signing in creates your account.
-        </p>
+        <p className="mt-2 text-sm text-sand/60">{t("auth.signInHint")}</p>
 
         {showGoogle && (
           <Button asChild variant="gold" size="lg" className="mt-6 w-full">
-            <a href={authUrl}>Continue with Google</a>
+            <a href={authUrl}>{t("auth.continueWithGoogle")}</a>
           </Button>
         )}
 
@@ -309,7 +325,7 @@ function SignIn({
               variant="outline"
               className="mt-3 w-full border-pistachio/30 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
             >
-              {busy ? "Signing in…" : "Continue as demo user"}
+              {busy ? t("auth.signingIn") : t("auth.continueAsDemo")}
             </Button>
             <p className="mt-3 text-xs text-sand/50">
               Development sign-in, enabled by ENABLE_DEV_LOGIN. Not available in

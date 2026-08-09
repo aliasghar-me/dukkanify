@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { StoreDefinition } from "@dukkanify/core";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Chrome around the live preview.
@@ -19,8 +20,8 @@ import { StoreRenderer } from "@/components/storefront/StoreRenderer";
  */
 
 const VIEWPORTS = [
-  { id: "desktop", label: "Desktop", width: null },
-  { id: "mobile", label: "Mobile", width: 390 },
+  { id: "desktop", key: "builder.viewportDesktop", width: null },
+  { id: "mobile", key: "builder.viewportMobile", width: 390 },
 ] as const;
 
 type ViewportId = (typeof VIEWPORTS)[number]["id"];
@@ -37,6 +38,7 @@ export function PreviewFrame({
   /** The public slug, once the store has been saved. */
   slug?: string;
 }) {
+  const { t } = useTranslation();
   const [viewport, setViewport] = useState<ViewportId>("desktop");
   const active = pageSlug ?? store.pages.find((p) => p.type === "home")?.slug;
   const width = VIEWPORTS.find((v) => v.id === viewport)?.width ?? null;
@@ -49,7 +51,7 @@ export function PreviewFrame({
         dir="ltr"
         className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-pistachio/15 px-3 py-2 sm:px-4"
       >
-        <nav aria-label="Preview page" className="flex items-center gap-0.5">
+        <nav aria-label={t("builder.previewPage")} className="flex items-center gap-0.5">
           {store.pages.map((page) => {
             const current = page.slug === active;
             return (
@@ -67,10 +69,10 @@ export function PreviewFrame({
                 {/* The page's own title can be Arabic and arbitrarily long; the
                     type is the stable, short thing to label a tab with. */}
                 {page.type === "home"
-                  ? "Home"
+                  ? t("builder.pageHome")
                   : page.type === "about"
-                    ? "About"
-                    : "Contact"}
+                    ? t("builder.pageAbout")
+                    : t("builder.pageContact")}
               </button>
             );
           })}
@@ -95,7 +97,7 @@ export function PreviewFrame({
                   : "text-sand/45 hover:text-sand/75"
               }`}
             >
-              {v.label}
+              {t(v.key)}
             </button>
           ))}
         </div>

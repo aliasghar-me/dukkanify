@@ -9,6 +9,7 @@ import {
 } from "@/lib/api";
 import { revalidateStorefront } from "@/app/builder/actions";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
  * Version history for a saved store.
@@ -29,6 +30,8 @@ export function VersionHistory({
   refreshKey: number;
   onRestored: (store: SavedStore) => void;
 }) {
+  const { t } = useTranslation();
+
   const [versions, setVersions] = useState<StoreVersionSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,9 +41,9 @@ export function VersionHistory({
       setVersions(await listStoreVersions(storeId));
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load history");
+      setError(err instanceof Error ? err.message : t("versions.loadFailed"));
     }
-  }, [storeId]);
+  }, [storeId, t]);
 
   useEffect(() => {
     void load();
@@ -58,7 +61,7 @@ export function VersionHistory({
       if (restored.status === "published") await revalidateStorefront(restored.slug);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Restore failed");
+      setError(err instanceof Error ? err.message : t("versions.restoreFailed"));
     } finally {
       setBusy(false);
     }
@@ -69,7 +72,7 @@ export function VersionHistory({
   return (
     <details className="rounded-md bg-ink/40 p-3">
       <summary className="cursor-pointer text-xs uppercase tracking-widest text-pistachio/80">
-        History ({versions.length})
+        {t("versions.history")} ({versions.length})
       </summary>
 
       {error && <p className="mt-2 text-xs text-rose-200">{error}</p>}
@@ -88,7 +91,9 @@ export function VersionHistory({
             {/* The newest version is what's already loaded, so restoring it
                 would append an identical snapshot for no benefit. */}
             {index === 0 ? (
-              <span className="shrink-0 text-[11px] text-sand/40">current</span>
+              <span className="shrink-0 text-[11px] text-sand/40">
+                {t("versions.current")}
+              </span>
             ) : (
               <Button
                 size="sm"
@@ -97,7 +102,7 @@ export function VersionHistory({
                 onClick={() => restore(v.version)}
                 className="h-7 shrink-0 border-pistachio/25 bg-transparent text-xs text-sand hover:bg-sand/10 hover:text-sand"
               >
-                Restore
+                {t("versions.restore")}
               </Button>
             )}
           </li>

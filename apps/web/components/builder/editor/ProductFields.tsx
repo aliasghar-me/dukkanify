@@ -2,6 +2,7 @@
 
 import type { StoreDefinition } from "@dukkanify/core";
 import { Field, Group, PriceField } from "./controls";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /** Immutably replaces one product. */
 function patchProduct(
@@ -22,6 +23,7 @@ export function ProductFields({
   store: StoreDefinition;
   onChange: (next: StoreDefinition, coalesceKey?: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Group label={`Products (${store.products.length})`}>
       {store.products.map((product, i) => (
@@ -30,14 +32,14 @@ export function ProductFields({
           className="border-t border-pistachio/15 pt-3 first:border-0 first:pt-0"
         >
           <Field
-            label="Name"
+            label={t("editor.name")}
             value={product.name}
             onChange={(name) =>
               onChange(patchProduct(store, i, { name }), `product.${i}.name`)
             }
           />
           <Field
-            label="Description"
+            label={t("editor.description")}
             value={product.description}
             multiline
             onChange={(description) =>
@@ -49,7 +51,7 @@ export function ProductFields({
           />
           <div className="grid grid-cols-2 gap-2">
             <Field
-              label="Category"
+              label={t("editor.category")}
               value={product.category}
               onChange={(category) =>
                 onChange(patchProduct(store, i, { category }), `product.${i}.category`)
