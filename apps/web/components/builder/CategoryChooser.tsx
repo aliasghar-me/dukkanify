@@ -44,14 +44,26 @@ export function CategoryChooser({
             <button
               type="button"
               onClick={() => onSelect(category.id)}
-              className="group flex h-full flex-col items-start gap-2 border-b border-e border-pistachio/15 bg-oud p-5 text-start transition-colors hover:bg-sand/[0.07] focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:p-6"
+              // Ten does not divide by three, so the last cell would sit beside
+              // two empty ones and the container's hairline tint would show
+              // through as a pale rectangle that reads as a rendering fault.
+              // It spans the row instead — and services, the one trade here
+              // that sells appointments rather than goods, is a reasonable
+              // thing to give a closing band of its own.
+              className={`group flex h-full flex-col items-start gap-2 border-b border-e border-pistachio/15 bg-oud p-5 text-start transition-colors hover:bg-sand/[0.07] focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:p-6 ${
+                index === STORE_CATEGORIES.length - 1 ? "lg:col-span-3" : ""
+              }`}
             >
               <div className="flex w-full items-baseline justify-between gap-3">
                 <span
                   aria-hidden
                   className="text-lg leading-none text-gold transition-transform duration-200 group-hover:-translate-y-0.5"
                 >
-                  {category.icon}
+                  {/* U+FE0E forces text presentation. Several of these glyphs
+                      have an emoji form on macOS, and the mix rendered some
+                      marks flat and others as colour emoji — the set has to
+                      look like one family. */}
+                  {`${category.icon}︎`}
                 </span>
                 <span className="font-mono text-[10px] tabular-nums tracking-[0.2em] text-sand/25">
                   {String(index + 1).padStart(2, "0")}
