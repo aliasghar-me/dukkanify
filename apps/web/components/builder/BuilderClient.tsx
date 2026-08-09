@@ -1,9 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { GenerationStage } from "@dukkanify/core";
+import {
+  storeCategoryById,
+  type GenerationStage,
+  type Locale,
+  type StoreCategoryId,
+} from "@dukkanify/core";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
 import { useStoreBuilder } from "./useStoreBuilder";
+import { CategoryChooser } from "./CategoryChooser";
 import { InlineEditor } from "./InlineEditor";
 import { VersionHistory } from "./VersionHistory";
 import { ConflictPrompt } from "./panels/ConflictPrompt";
@@ -22,95 +28,125 @@ const STAGE_LABELS: Partial<Record<GenerationStage, string>> = {
   generation_completed: "Store ready",
 };
 
-const EXAMPLE =
-  "Create a luxury perfume store for UAE customers. Use an Emirati-inspired premium aesthetic. Include Oud, Perfume, Bukhoor and Gifts. Use AED pricing.";
-
 /**
- * Starting points, in the merchant's own vocabulary.
+ * Language choices offered in the panel.
  *
- * A bare textarea asks someone to invent the shape of a good prompt before they
- * have seen one work. These are the categories this market actually sells, and
- * pressing one fills the box so the next click is Generate.
+ * "Auto" sends no market at all, so the model reads one out of the description
+ * — "for students in the US" should produce dollars. The other two are pins for
+ * a merchant who wants a specific market whatever they wrote, and they are the
+ * two this product is positioned around.
  */
-const SUGGESTIONS = [
-  [
-    "Abaya atelier",
-    "A modern abaya house in Abu Dhabi with a refined, minimal identity.",
-  ],
-  [
-    "Specialty coffee",
-    "A specialty coffee roaster in Dubai with a warm, crafted identity.",
-  ],
-  [
-    "Premium dates",
-    "A premium Emirati dates and gifting brand with an elegant identity.",
-  ],
-  [
-    "Arabic skincare",
-    "An Arabic botanical skincare brand with a calm, natural identity.",
-  ],
-] as const;
+const MARKET_PINS: ReadonlyArray<{ id: Locale | "auto"; label: string }> = [
+  { id: "auto", label: "Auto" },
+  { id: "en-AE", label: "English" },
+  { id: "ar-AE", label: "العربية" },
+];
 
 /**
- * The builder screen: prompt, editor and live preview.
+ * The builder screen.
  *
- * Presentation only — every piece of behaviour lives in `useStoreBuilder`, so
- * what remains here reads as the layout it is. The preview and the public
- * storefront share one `StoreRenderer`, which is why "live" needs no special
- * machinery: an edit produces a new definition and the same renderer draws it.
+ * Three states, in the order a merchant meets them: choose a trade, describe
+ * the shop, then edit what came back beside a live preview. The first gets the
+ * whole canvas because it is the first thing anyone sees here; the other two
+ * share the panel-and-preview split.
+ *
+ * Presentation only — behaviour lives in `useStoreBuilder`. The preview and the
+ * public storefront share one `StoreRenderer`, which is why "live" needs no
+ * special machinery: an edit produces a new definition and the same renderer
+ * draws it.
  */
 export function BuilderClient({ storeId }: { storeId?: string }) {
-  const [prompt, setPrompt] = useState(EXAMPLE);
+  const [prompt, setPrompt] = useState("");
+  const [category, setCategory] = useState<StoreCategoryId | null>(null);
   const builder = useStoreBuilder(storeId);
   const { store, saved, busy } = builder;
+
+  // Opening an existing store goes straight to editing: it already has a trade,
+  // and `store` is briefly null while it loads, which would otherwise flash the
+  // chooser over a store the merchant already made.
+  if (!store && !storeId && !category) {
+    return (
+      <div className="min-h-screen bg-oud">
+        <CategoryChooser onSelect={setCategory} />
+      </div>
+    );
+  }
+
+  const chosen = category ? storeCategoryById(category) : undefined;
 
   return (
     <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,380px)_1fr]">
       {/* ── Control panel ─────────────────────────────────────────── */}
       <aside className="space-y-6 border-b bg-oud p-4 text-sand sm:p-6 lg:border-b-0 lg:border-r">
         <div>
-          {/* Saffron is the action colour and is spent on buttons, so the
-              heading is set in plaster and carries its weight typographically. */}
-          <h1 className="font-display text-xl font-semibold text-sand">
-            Dukkanify Builder
-          </h1>
-          <p className="mt-1 text-sm text-sand/65">
-            Describe your shop. The AI produces a validated store; you edit it live.
-          </p>
+          {chosen && !store ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setCategory(null)}
+                className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70 transition-colors hover:text-pistachio focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              >
+                ← All categories
+              </button>
+              <h1 className="mt-2 font-display text-xl font-semibold text-sand">
+                {chosen.name}
+              </h1>
+              <p className="mt-1 text-sm text-sand/65">
+                Describe the store you want to create.
+              </p>
+            </>
+          ) : (
+            <>
+              {/* Saffron is the action colour and is spent on buttons, so the
+                  heading is set in plaster and carries its weight
+                  typographically. */}
+              <h1 className="font-display text-xl font-semibold text-sand">
+                Dukkanify Builder
+              </h1>
+              <p className="mt-1 text-sm text-sand/65">
+                Describe your shop. The AI produces a validated store; you edit it live.
+              </p>
+            </>
+          )}
         </div>
 
         <div className="space-y-2">
-          <label className="font-mono text-xs uppercase tracking-[0.2em] text-pistachio">
+          <label
+            htmlFor="store-prompt"
+            className="font-mono text-xs uppercase tracking-[0.2em] text-pistachio"
+          >
             Prompt
           </label>
           <Textarea
+            id="store-prompt"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             rows={5}
+            placeholder={chosen?.examples[0] ?? "Describe the store you want to create."}
             className="border-pistachio/25 bg-sand/10 text-sand placeholder:text-sand/40"
           />
           {/* Saffron belongs to Generate alone. A selected toggle painted the
               same colour makes two things compete to be the thing you press. */}
           <div className="flex gap-2 text-sm" role="group" aria-label="Store language">
-            {(["en-AE", "ar-AE"] as const).map((l) => (
+            {MARKET_PINS.map((pin) => (
               <Button
-                key={l}
+                key={pin.id}
                 size="sm"
                 variant="outline"
-                aria-pressed={builder.locale === l}
-                onClick={() => builder.setLocale(l)}
+                aria-pressed={builder.market === pin.id}
+                onClick={() => builder.setMarket(pin.id)}
                 className={
-                  builder.locale === l
+                  builder.market === pin.id
                     ? "border-pistachio bg-pistachio/15 text-sand"
                     : "border-pistachio/25 bg-transparent text-sand/60 hover:bg-sand/10 hover:text-sand"
                 }
               >
-                {l === "en-AE" ? "English" : "العربية"}
+                {pin.label}
               </Button>
             ))}
           </div>
           <Button
-            onClick={() => void builder.generate(prompt)}
+            onClick={() => void builder.generate(prompt, category ?? undefined)}
             disabled={busy || prompt.trim().length < 8}
             variant="gold"
             className="w-full"
@@ -118,23 +154,28 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
             {busy ? "Generating…" : "Generate store"}
           </Button>
 
-          {!store && (
+          {/* Examples, never templates: pressing one fills the box and the model
+              still does the interpreting. They exist because a bare textarea
+              asks someone to invent the shape of a good prompt before they have
+              seen one work. */}
+          {!store && chosen && (
             <div className="pt-2">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70">
                 Or start from
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {SUGGESTIONS.map(([label, text]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => setPrompt(text)}
-                    className="rounded border border-pistachio/25 px-2.5 py-1 text-xs text-sand/75 transition-colors hover:border-pistachio/50 hover:bg-sand/10 hover:text-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                  >
-                    {label}
-                  </button>
+              <ul className="mt-2 space-y-1.5">
+                {chosen.examples.map((example) => (
+                  <li key={example}>
+                    <button
+                      type="button"
+                      onClick={() => setPrompt(example)}
+                      className="w-full rounded border border-pistachio/20 px-2.5 py-2 text-start text-xs leading-relaxed text-sand/70 transition-colors hover:border-pistachio/45 hover:bg-sand/10 hover:text-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                    >
+                      {example}
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
         </div>

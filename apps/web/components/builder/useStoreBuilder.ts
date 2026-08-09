@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type {
-  GenerationStage,
-  Locale,
-  StoreDefinition,
-  StoreStatus,
+import {
+  currencyForLocale,
+  type GenerationStage,
+  type Locale,
+  type StoreCategoryId,
+  type StoreDefinition,
+  type StoreStatus,
 } from "@dukkanify/core";
 import {
   ApiError,
@@ -45,10 +47,18 @@ interface PersistedStore {
  * worth reading without three hundred lines of JSX in between.
  */
 export function useStoreBuilder(storeId?: string) {
-  // Typed from the contract, not pinned to two values: a store loaded from the
-  // API can carry any supported locale, and hard-coding the pair here made
-  // widening the market list a compile error in the builder.
-  const [locale, setLocale] = useState<Locale>("en-AE");
+  /**
+   * The market the merchant pinned, or "auto".
+   *
+   * "auto" is the default and sends no locale or currency at all, which lets
+   * the model read the market out of the description — "for students in the
+   * US" should not produce dirhams. Pinning is for the merchant who wants a
+   * specific one regardless of what they wrote.
+   *
+   * Typed from the contract rather than the two values the toggle offers: a
+   * store loaded from the API can carry any supported locale.
+   */
+  const [market, setMarket] = useState<Locale | "auto">("auto");
   const [progress, setProgress] = useState<GenerationStage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +156,8 @@ export function useStoreBuilder(storeId?: string) {
         if (cancelled) return;
         reset(toStoreDefinition(persisted));
         adopt(persisted);
-        setLocale(persisted.locale);
+        // An existing store already has a market; keep generating into it.
+        setMarket(persisted.locale);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Could not load that store");
@@ -186,12 +197,19 @@ export function useStoreBuilder(storeId?: string) {
   }, [saved?.id, saved?.updatedAt]);
 
   const generate = useCallback(
-    async (prompt: string) => {
+    async (prompt: string, category?: StoreCategoryId) => {
       setBusy(true);
       setError(null);
       setProgress([]);
       try {
-        await generateStoreStream({ prompt, locale, currency: "AED" }, (e) => {
+        // Omitted entirely rather than sent as a default: absent means "infer",
+        // and a default indistinguishable from a choice is what used to price
+        // every store in dirhams.
+        const pin =
+          market === "auto"
+            ? {}
+            : { locale: market, currency: currencyForLocale(market) };
+        await generateStoreStream({ prompt, category, ...pin }, (e) => {
           setProgress((p) => [...p, e.stage]);
           if (e.stage === "generation_completed" && e.store) {
             reset(e.store);
@@ -211,7 +229,7 @@ export function useStoreBuilder(storeId?: string) {
         setBusy(false);
       }
     },
-    [locale, reset],
+    [market, reset],
   );
 
   /**
@@ -341,8 +359,8 @@ export function useStoreBuilder(storeId?: string) {
   return {
     store,
     saved,
-    locale,
-    setLocale,
+    market,
+    setMarket,
     pageSlug,
     setPageSlug,
     progress,
