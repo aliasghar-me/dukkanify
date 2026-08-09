@@ -7,14 +7,14 @@ import {
   type Locale,
   type StoreCategoryId,
 } from "@dukkanify/core";
-import { StoreRenderer } from "@/components/storefront/StoreRenderer";
 import { useStoreBuilder } from "./useStoreBuilder";
 import { CategoryChooser } from "./CategoryChooser";
+import { BuilderTopBar } from "./BuilderTopBar";
+import { PreviewFrame } from "./PreviewFrame";
 import { InlineEditor } from "./InlineEditor";
 import { VersionHistory } from "./VersionHistory";
 import { ConflictPrompt } from "./panels/ConflictPrompt";
 import { LiveChangeNotice } from "./panels/LiveChangeNotice";
-import { PublishPanel } from "./panels/PublishPanel";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -77,245 +77,266 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
   const chosen = category ? storeCategoryById(category) : undefined;
 
   return (
-    <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,380px)_1fr]">
-      {/* ── Control panel ─────────────────────────────────────────── */}
-      <aside className="space-y-6 border-b bg-oud p-4 text-sand sm:p-6 lg:border-b-0 lg:border-r">
-        <div>
-          {chosen && !store ? (
+    <div className="flex h-screen flex-col bg-oud">
+      <BuilderTopBar
+        storeName={store?.name}
+        status={saved?.status}
+        slug={saved?.slug}
+        dirty={builder.dirty}
+        busy={busy}
+        canUndo={builder.canUndo}
+        canRedo={builder.canRedo}
+        onUndo={builder.undo}
+        onRedo={builder.redo}
+        onSave={() => void builder.persist()}
+        onTogglePublished={() => void builder.togglePublished()}
+        saved={Boolean(saved)}
+      />
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-auto lg:grid-cols-[minmax(0,380px)_1fr] lg:overflow-hidden">
+        {/* ── Control panel ─────────────────────────────────────────── */}
+        <aside className="space-y-6 border-b border-pistachio/15 p-4 text-sand sm:p-6 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+          {/* Only while there is nothing to edit. Once a store exists the top
+              bar names it, and repeating the product's name and tagline here
+              spends the top of the panel on something already read — which is
+              what pushed the editing tools below the fold. */}
+          {!store && (
+            <div>
+              {chosen ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setCategory(null)}
+                    className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70 transition-colors hover:text-pistachio focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                  >
+                    ← All categories
+                  </button>
+                  <h1 className="mt-2 font-display text-xl font-semibold text-sand">
+                    {chosen.name}
+                  </h1>
+                  <p className="mt-1 text-sm text-sand/65">
+                    Describe the store you want to create.
+                  </p>
+                </>
+              ) : (
+                <>
+                  {/* Saffron is the action colour and is spent on buttons, so the
+                    heading is set in plaster and carries its weight
+                    typographically. */}
+                  <h1 className="font-display text-xl font-semibold text-sand">
+                    Dukkanify Builder
+                  </h1>
+                  <p className="mt-1 text-sm text-sand/65">
+                    Describe your shop. The AI produces a validated store; you edit it
+                    live.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
+          <PromptPanel open={!store}>
+            <label
+              htmlFor="store-prompt"
+              className="font-mono text-xs uppercase tracking-[0.2em] text-pistachio"
+            >
+              Prompt
+            </label>
+            <Textarea
+              id="store-prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              rows={5}
+              placeholder={
+                chosen?.examples[0] ?? "Describe the store you want to create."
+              }
+              className="border-pistachio/25 bg-sand/10 text-sand placeholder:text-sand/40"
+            />
+            {/* Saffron belongs to Generate alone. A selected toggle painted the
+                same colour makes two things compete to be the thing you press. */}
+            <div className="flex gap-2 text-sm" role="group" aria-label="Store language">
+              {MARKET_PINS.map((pin) => (
+                <Button
+                  key={pin.id}
+                  size="sm"
+                  variant="outline"
+                  aria-pressed={builder.market === pin.id}
+                  onClick={() => builder.setMarket(pin.id)}
+                  className={
+                    builder.market === pin.id
+                      ? "border-pistachio bg-pistachio/15 text-sand"
+                      : "border-pistachio/25 bg-transparent text-sand/60 hover:bg-sand/10 hover:text-sand"
+                  }
+                >
+                  <span aria-hidden className="me-1.5">
+                    {pin.flag}
+                  </span>
+                  {pin.label}
+                </Button>
+              ))}
+            </div>
+            <Button
+              onClick={() => void builder.generate(prompt, category ?? undefined)}
+              disabled={busy || prompt.trim().length < 8}
+              variant="gold"
+              className="w-full"
+            >
+              {busy ? "Generating…" : "Generate store"}
+            </Button>
+
+            {/* Examples, never templates: pressing one fills the box and the model
+                still does the interpreting. They exist because a bare textarea
+                asks someone to invent the shape of a good prompt before they have
+                seen one work. */}
+            {!store && chosen && (
+              <div className="pt-2">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70">
+                  Or start from
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {chosen.examples.map((example) => (
+                    <li key={example}>
+                      <button
+                        type="button"
+                        onClick={() => setPrompt(example)}
+                        className="w-full rounded border border-pistachio/20 px-2.5 py-2 text-start text-xs leading-relaxed text-sand/70 transition-colors hover:border-pistachio/45 hover:bg-sand/10 hover:text-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                      >
+                        {example}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </PromptPanel>
+
+          {/* Progress is transient. Seven permanent ticks were a third of the
+              panel describing something that already finished. */}
+          {busy && builder.progress.length > 0 && (
+            <ul className="space-y-1 text-sm" aria-live="polite">
+              {builder.progress.map((s, i) => (
+                <li key={i} className="text-sand/80">
+                  {STAGE_LABELS[s] ? `✓ ${STAGE_LABELS[s]}` : s}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {builder.error && (
+            <p
+              role="alert"
+              className="rounded border border-rose-300/40 bg-rose-400/10 p-2 text-sm text-rose-100"
+            >
+              {builder.error}
+            </p>
+          )}
+
+          {store && (
             <>
-              <button
-                type="button"
-                onClick={() => setCategory(null)}
-                className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70 transition-colors hover:text-pistachio focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              >
-                ← All categories
-              </button>
-              <h1 className="mt-2 font-display text-xl font-semibold text-sand">
-                {chosen.name}
-              </h1>
-              <p className="mt-1 text-sm text-sand/65">
-                Describe the store you want to create.
-              </p>
-            </>
-          ) : (
-            <>
-              {/* Saffron is the action colour and is spent on buttons, so the
-                  heading is set in plaster and carries its weight
-                  typographically. */}
-              <h1 className="font-display text-xl font-semibold text-sand">
-                Dukkanify Builder
-              </h1>
-              <p className="mt-1 text-sm text-sand/65">
-                Describe your shop. The AI produces a validated store; you edit it live.
-              </p>
+              <InlineEditor
+                store={store}
+                onChange={builder.edit}
+                pageSlug={builder.pageSlug}
+                regeneration={{
+                  busyIndex: builder.rewriting,
+                  unavailableReason: builder.rewriteUnavailableReason,
+                  onRegenerate: (index) => void builder.rewriteSection(index),
+                }}
+              />
+
+              {builder.changedElsewhere && !builder.conflict && (
+                <LiveChangeNotice
+                  busy={busy}
+                  hasLocalEdits={builder.dirty}
+                  onReload={() => void builder.reloadLatest()}
+                />
+              )}
+
+              {builder.conflict && (
+                <ConflictPrompt
+                  message={builder.conflict}
+                  busy={busy}
+                  onReload={() => void builder.reloadLatest()}
+                  onOverwrite={() => void builder.persist(true)}
+                />
+              )}
+
+              {saved && (
+                <VersionHistory
+                  storeId={saved.id}
+                  refreshKey={builder.savedAt}
+                  onRestored={builder.restored}
+                />
+              )}
             </>
           )}
-        </div>
+        </aside>
 
-        <div className="space-y-2">
-          <label
-            htmlFor="store-prompt"
-            className="font-mono text-xs uppercase tracking-[0.2em] text-pistachio"
-          >
-            Prompt
-          </label>
-          <Textarea
-            id="store-prompt"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            rows={5}
-            placeholder={chosen?.examples[0] ?? "Describe the store you want to create."}
-            className="border-pistachio/25 bg-sand/10 text-sand placeholder:text-sand/40"
-          />
-          {/* Saffron belongs to Generate alone. A selected toggle painted the
-              same colour makes two things compete to be the thing you press. */}
-          <div className="flex gap-2 text-sm" role="group" aria-label="Store language">
-            {MARKET_PINS.map((pin) => (
-              <Button
-                key={pin.id}
-                size="sm"
-                variant="outline"
-                aria-pressed={builder.market === pin.id}
-                onClick={() => builder.setMarket(pin.id)}
-                className={
-                  builder.market === pin.id
-                    ? "border-pistachio bg-pistachio/15 text-sand"
-                    : "border-pistachio/25 bg-transparent text-sand/60 hover:bg-sand/10 hover:text-sand"
-                }
-              >
-                <span aria-hidden className="me-1.5">
-                  {pin.flag}
-                </span>
-                {pin.label}
-              </Button>
-            ))}
-          </div>
-          <Button
-            onClick={() => void builder.generate(prompt, category ?? undefined)}
-            disabled={busy || prompt.trim().length < 8}
-            variant="gold"
-            className="w-full"
-          >
-            {busy ? "Generating…" : "Generate store"}
-          </Button>
-
-          {/* Examples, never templates: pressing one fills the box and the model
-              still does the interpreting. They exist because a bare textarea
-              asks someone to invent the shape of a good prompt before they have
-              seen one work. */}
-          {!store && chosen && (
-            <div className="pt-2">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-pistachio/70">
-                Or start from
+        {/* ── Live preview ──────────────────────────────────────────── */}
+        {/* A dark stage rather than a light one: the preview is a storefront with
+          its own background, and setting it against the deepest tone in the
+          palette makes it read as a screen the merchant is looking at. */}
+        <main className="min-h-0 bg-ink lg:overflow-hidden">
+          {store ? (
+            <PreviewFrame
+              store={store}
+              pageSlug={builder.pageSlug}
+              onNavigate={builder.setPageSlug}
+              slug={saved?.slug}
+            />
+          ) : (
+            /* The empty state names what is about to arrive, so the pane reads as
+             a stage waiting for a store rather than a region that failed to
+             load. */
+            <div className="flex h-full min-h-[60vh] flex-col items-center justify-center gap-6 p-8 text-center">
+              <p className="max-w-sm font-display text-xl text-sand/80">
+                Your storefront appears here, the moment it is generated.
               </p>
-              <ul className="mt-2 space-y-1.5">
-                {chosen.examples.map((example) => (
-                  <li key={example}>
-                    <button
-                      type="button"
-                      onClick={() => setPrompt(example)}
-                      className="w-full rounded border border-pistachio/20 px-2.5 py-2 text-start text-xs leading-relaxed text-sand/70 transition-colors hover:border-pistachio/45 hover:bg-sand/10 hover:text-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              <ul className="flex flex-wrap justify-center gap-x-3 gap-y-2 font-mono text-[11px] uppercase tracking-[0.18em] text-pistachio/70">
+                {["Theme", "Hero", "Categories", "8 products", "About", "Contact"].map(
+                  (part) => (
+                    <li
+                      key={part}
+                      className="rounded border border-pistachio/20 px-2 py-1"
                     >
-                      {example}
-                    </button>
-                  </li>
-                ))}
+                      {part}
+                    </li>
+                  ),
+                )}
               </ul>
             </div>
           )}
-        </div>
-
-        {builder.progress.length > 0 && (
-          <ul className="space-y-1 text-sm" aria-live="polite">
-            {builder.progress.map((s, i) => (
-              <li key={i} className="text-sand/80">
-                {STAGE_LABELS[s] ? `✓ ${STAGE_LABELS[s]}` : s}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {builder.error && (
-          <p
-            role="alert"
-            className="rounded border border-rose-300/40 bg-rose-400/10 p-2 text-sm text-rose-100"
-          >
-            {builder.error}
-          </p>
-        )}
-
-        {store && (
-          <>
-            <InlineEditor
-              store={store}
-              onChange={builder.edit}
-              pageSlug={builder.pageSlug}
-              regeneration={{
-                busyIndex: builder.rewriting,
-                unavailableReason: builder.rewriteUnavailableReason,
-                onRegenerate: (index) => void builder.rewriteSection(index),
-              }}
-            />
-
-            <div className="flex gap-2">
-              <Button
-                onClick={builder.undo}
-                disabled={!builder.canUndo}
-                variant="outline"
-                className="flex-1 border-pistachio/25 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
-              >
-                Undo
-              </Button>
-              <Button
-                onClick={builder.redo}
-                disabled={!builder.canRedo}
-                variant="outline"
-                className="flex-1 border-pistachio/25 bg-transparent text-sand hover:bg-sand/10 hover:text-sand"
-              >
-                Redo
-              </Button>
-            </div>
-
-            <Button
-              onClick={() => void builder.persist()}
-              disabled={busy}
-              variant="success"
-              className="w-full"
-            >
-              {saved ? "Save changes" : "Save store"}
-            </Button>
-
-            {builder.changedElsewhere && !builder.conflict && (
-              <LiveChangeNotice
-                busy={busy}
-                hasLocalEdits={builder.dirty}
-                onReload={() => void builder.reloadLatest()}
-              />
-            )}
-
-            {builder.conflict && (
-              <ConflictPrompt
-                message={builder.conflict}
-                busy={busy}
-                onReload={() => void builder.reloadLatest()}
-                onOverwrite={() => void builder.persist(true)}
-              />
-            )}
-
-            {saved && (
-              <PublishPanel
-                status={saved.status}
-                slug={saved.slug}
-                busy={busy}
-                onToggle={() => void builder.togglePublished()}
-              />
-            )}
-
-            {saved && (
-              <VersionHistory
-                storeId={saved.id}
-                refreshKey={builder.savedAt}
-                onRestored={builder.restored}
-              />
-            )}
-          </>
-        )}
-      </aside>
-
-      {/* ── Live preview ──────────────────────────────────────────── */}
-      {/* A dark stage rather than a light one: the preview is a storefront with
-          its own background, and setting it against the deepest tone in the
-          palette makes it read as a screen the merchant is looking at. */}
-      <main className="overflow-auto bg-ink">
-        {store ? (
-          <StoreRenderer
-            store={store}
-            pageSlug={builder.pageSlug}
-            // No linkBase: an unsaved store has no public URL, so the nav
-            // switches pages in memory instead of navigating away and losing
-            // unsaved edits.
-            onNavigate={builder.setPageSlug}
-          />
-        ) : (
-          /* The empty state names what is about to arrive, so the pane reads as
-             a stage waiting for a store rather than a region that failed to
-             load. */
-          <div className="flex h-full min-h-[60vh] flex-col items-center justify-center gap-6 p-8 text-center">
-            <p className="max-w-sm font-display text-xl text-sand/80">
-              Your storefront appears here, the moment it is generated.
-            </p>
-            <ul className="flex flex-wrap justify-center gap-x-3 gap-y-2 font-mono text-[11px] uppercase tracking-[0.18em] text-pistachio/70">
-              {["Theme", "Hero", "Categories", "8 products", "About", "Contact"].map(
-                (part) => (
-                  <li key={part} className="rounded border border-pistachio/20 px-2 py-1">
-                    {part}
-                  </li>
-                ),
-              )}
-            </ul>
-          </div>
-        )}
-      </main>
+        </main>
+      </div>
     </div>
+  );
+}
+
+/**
+ * The prompt block, which folds away once there is a store to edit.
+ *
+ * It used to hold the top four hundred pixels of the panel forever — a
+ * textarea, three language buttons and a Generate button, all of them spent —
+ * pushing the actual editing tools below the fold on every screen. After the
+ * first generation the merchant's job changes from describing to adjusting, so
+ * the panel should change with it.
+ *
+ * A `details` rather than bespoke state: the disclosure is native, keyboard
+ * accessible and remembers nothing, which is right — reopening it is a
+ * deliberate act of starting over.
+ */
+function PromptPanel({ open, children }: { open: boolean; children: React.ReactNode }) {
+  if (open) return <div className="space-y-2">{children}</div>;
+
+  return (
+    <details className="group border-b border-pistachio/15 pb-4">
+      <summary className="cursor-pointer list-none font-mono text-[11px] uppercase tracking-[0.2em] text-sand/45 transition-colors hover:text-sand/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+        <span aria-hidden className="me-1.5 inline-block group-open:rotate-90">
+          ›
+        </span>
+        Start over from a new description
+      </summary>
+      <div className="mt-3 space-y-2">{children}</div>
+    </details>
   );
 }
