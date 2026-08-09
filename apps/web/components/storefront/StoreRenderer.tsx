@@ -152,7 +152,11 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
             <ProductImage
               seed={p.imageSeed}
               label={p.name}
-              photo={photos[store.products.indexOf(p)] ?? null}
+              // The product's own photograph wins; the curated catalogue is the
+              // fallback, and the gradient is the floor. A dead URL falls
+              // through the same chain at runtime rather than leaving a hole.
+              photo={p.imageUrl ?? photos[store.products.indexOf(p)] ?? null}
+              fallbackPhoto={photos[store.products.indexOf(p)] ?? null}
               accent={store.theme.palette.accent}
             />
             <div className="p-3">

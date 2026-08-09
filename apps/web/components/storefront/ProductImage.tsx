@@ -21,6 +21,7 @@ export function ProductImage({
   label,
   accent,
   photo: chosen,
+  fallbackPhoto,
 }: {
   seed: string;
   label: string;
@@ -31,11 +32,25 @@ export function ProductImage({
    * grid at once, which a single product cannot see. See `assignPhotos`.
    */
   photo?: string | null;
+  /**
+   * What to try when `photo` fails to load — normally the curated catalogue
+   * entry for this product's subject. A store carrying its own image URLs
+   * still gets real photography when one of those URLs rots, which is the
+   * difference between a storefront ageing gracefully and going grey.
+   */
+  fallbackPhoto?: string | null;
 }) {
-  const [failed, setFailed] = useState(false);
+  /** How many candidates have failed: 0 = `photo`, 1 = `fallbackPhoto`, 2 = gradient. */
+  const [failures, setFailures] = useState(0);
 
   const hue = [...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-  const photo = failed ? null : (chosen ?? null);
+  const candidates = [chosen, fallbackPhoto].filter(
+    (c): c is string => typeof c === "string" && c.length > 0,
+  );
+  // Deduped, so a product whose own URL equals the catalogue photo does not
+  // spend its second chance re-requesting the image that just failed.
+  const unique = [...new Set(candidates)];
+  const photo = unique[failures] ?? null;
 
   if (!photo) {
     return (
@@ -60,11 +75,12 @@ export function ProductImage({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      key={photo}
       src={photo}
       alt={label}
       loading="lazy"
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={() => setFailures((n) => n + 1)}
       style={{ background: `linear-gradient(135deg, hsl(${hue} 40% 30%), ${accent})` }}
       className="aspect-square w-full object-cover"
     />
