@@ -3,6 +3,7 @@ import { AuthModule } from "../auth/auth.module";
 import { AiController } from "./ai.controller";
 import { AiGenerationService } from "./ai-generation.service";
 import { PromptService } from "./prompt/prompt.service";
+import { ImageSearchService } from "./images/image-search.service";
 import { AI_PROVIDER, type AiProvider } from "./providers/ai-provider.interface";
 import { AnthropicProvider } from "./providers/anthropic.provider";
 import { OpenAiProvider } from "./providers/openai.provider";
@@ -24,6 +25,7 @@ import { env } from "../common/config/env";
   imports: [AuthModule],
   controllers: [AiController],
   providers: [
+    ImageSearchService,
     AiGenerationService,
     PromptService,
     AnthropicProvider,
