@@ -59,7 +59,7 @@ export class AiGenerationService {
       locale: input.locale,
       currency: input.currency,
     });
-    const system = this.prompts.buildSystemPrompt(ctx);
+    const system = this.prompts.buildSystemPrompt(ctx, input.category);
 
     // Attempt 1
     let raw = await this.provider.complete({

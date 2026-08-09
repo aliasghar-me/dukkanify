@@ -1,5 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import {
+  storeCategoryById,
+  type StoreCategoryId,
   StoreDefinitionSchema,
   SectionSchema,
   type GenerationInput,
@@ -21,13 +23,28 @@ import { zodToJsonSchema } from "./zod-to-json-schema";
  */
 @Injectable()
 export class PromptService {
-  buildSystemPrompt(ctx: CulturalContext): string {
+  /**
+   * @param category The Dukkanify platform category the merchant selected, if
+   * any. It narrows the domain; the merchant's own words still decide the
+   * specifics, which is why it appears as context rather than as a rule.
+   */
+  buildSystemPrompt(ctx: CulturalContext, category?: StoreCategoryId): string {
     const schema = JSON.stringify(zodToJsonSchema(StoreDefinitionSchema), null, 2);
     return [
       "You are the Dukkanify Store Architect.",
       "You transform a merchant's natural-language request into a single valid",
       "Dukkanify StoreDefinition. You produce DATA, never code or HTML.",
       "",
+      ...(category
+        ? [
+            `The merchant is opening a business in: ${storeCategoryById(category)?.name}.`,
+            "That is the trade. Stay inside it — never return a different kind of",
+            "business. Everything else, including what the shop actually stocks and",
+            "what it calls its own categories, comes from the merchant's words below",
+            "and takes priority over any assumption about the trade.",
+            "",
+          ]
+        : []),
       "Cultural context for this store:",
       `- locale: ${ctx.locale}  (direction: ${ctx.direction})`,
       `- currency: ${ctx.currency}   market: ${ctx.market}`,
@@ -41,11 +58,10 @@ export class PromptService {
       "",
       "Hard rules — a response that breaks any of these is rejected:",
       "1. Output ONLY a single JSON object. No markdown fences, no prose.",
-      "2. Generate 20 to 30 products for a product catalogue, or 10 to 20",
-      "   services for a service business. Never fewer than 8. Prices are",
-      "   positive integers in minor units: 79.00 => 7900.",
-      "   Every product must be a thing this business would really sell, with a",
-      "   name a customer would recognise. No 'Product 1'.",
+      "2. Generate EXACTLY 8 products — or 8 services for a service business.",
+      "   Prices are positive integers in minor units: 79.00 => 7900.",
+      "   Every one must be a thing this business would really sell, with a name",
+      "   a customer would recognise. No 'Product 1'.",
       `3. Draw categories from this vocabulary where sensible: ${CULTURAL_CATEGORIES.join(", ")}.`,
       "4. Pages must be exactly: one home, one about, one contact.",
       // The categories clause is here because a real generation omitted it: the
@@ -56,8 +72,8 @@ export class PromptService {
       // reads in.
       "5. The home page must contain, in order: a hero section, a categories",
       "   section listing the store's categories, and a products section.",
-      "   Generate 10 to 16 categories for a catalogue business where that many",
-      "   genuinely exist — do not pad with categories nobody sells.",
+      "   Generate the categories this business would really shelve its goods",
+      "   under — do not pad with categories nobody sells.",
       "6. The categories in that section must be the same ones used on the",
       "   products, spelled identically. A category nobody sells is a dead link.",
       "7. Colours are hex (#RRGGBB). Fonts must come from the allowed enums.",

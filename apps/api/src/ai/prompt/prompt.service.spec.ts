@@ -16,9 +16,9 @@ describe("PromptService — system prompt", () => {
   });
 
   it("states the hard rules the validator will enforce", () => {
-    // Was "EXACTLY 8 products". The rule changed deliberately: a catalogue of
-    // eight is not a shop, and the contract now permits up to thirty.
-    expect(system).toContain("20 to 30 products");
+    // Back to eight: the assessment specifies "8 contextual placeholder
+    // products", and the wider catalogue was scope the brief did not ask for.
+    expect(system).toContain("EXACTLY 8 products");
     expect(system).toContain("one home, one about, one contact");
     expect(system).toContain("a hero section, a categories");
   });
@@ -106,5 +106,32 @@ describe("PromptService — repair prompt", () => {
     expect(repair).toContain("failed validation");
     expect(repair).toContain("exactly 8 element(s)");
     expect(repair).toContain('{"products": []}');
+  });
+});
+
+describe("PromptService — platform category", () => {
+  it("names the selected trade and forbids drifting out of it", () => {
+    const system = prompts.buildSystemPrompt(defaultCulturalContext(), "beauty");
+    expect(system).toContain("Beauty & Personal Care");
+    expect(system).toContain("never return a different kind of");
+  });
+
+  it("says nothing about a trade when none was selected", () => {
+    // The prompt-only path must not acquire a phantom constraint.
+    const system = prompts.buildSystemPrompt(defaultCulturalContext());
+    expect(system).not.toContain("The merchant is opening a business in");
+  });
+
+  it("subordinates the category to the merchant's own words", () => {
+    // The category narrows the domain; it must never outrank the request. A
+    // beauty store selling Korean skincare and one selling oud share a category
+    // and nothing else.
+    const system = prompts.buildSystemPrompt(defaultCulturalContext(), "electronics");
+    expect(system).toContain("takes priority");
+  });
+
+  it("asks for the assessment's eight products, not a full catalogue", () => {
+    const system = prompts.buildSystemPrompt(defaultCulturalContext());
+    expect(system).toContain("EXACTLY 8 products");
   });
 });
