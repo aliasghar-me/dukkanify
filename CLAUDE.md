@@ -23,7 +23,7 @@ Other scripts: `pnpm dev:web` / `pnpm dev:api`, `pnpm build`, `pnpm lint`, `pnpm
 ### Tests
 
 ```bash
-pnpm test                                                # everything (56 core + 152 API + 36 web)
+pnpm test                                                # everything (102 core + 237 API + 89 web)
 pnpm --filter @dukkanify/core test                       # the contract tests
 pnpm --filter @dukkanify/api test                        # pipeline, isolation, errors, config
 pnpm --filter @dukkanify/web test                        # mapper, history stack, API error contract
@@ -31,7 +31,7 @@ pnpm --filter @dukkanify/core exec vitest run -t "rejects negative"   # single t
 pnpm --filter @dukkanify/core exec vitest                # watch mode
 ```
 
-API tests construct services directly (`new AiGenerationService(provider, prompts, metrics)`)
+API tests construct services directly (`new AiGenerationService(provider, prompts, metrics, images)`)
 rather than through `Test.createTestingModule`. That is deliberate: no DI container, no database,
 no provider, so the suite is fast and tests logic instead of wiring. **The wiring is covered by
 CI**, which boots the built artefact against a real Postgres and probes `/health`. Prefer adding
@@ -39,6 +39,10 @@ to the unit suites; reach for `@nestjs/testing` only when the thing under test _
 
 `apps/api/vitest.config.ts` injects a valid-shaped `DATABASE_URL` and `JWT_SECRET`. Nothing
 connects to them — but `env()` validates at import time, so the shape has to parse.
+
+Suites that construct `AiGenerationService` pass a stub for `ImageSearchService` (a
+`findForProducts` that returns nulls). Let a suite reach the real one and it will call Openverse
+over the network — slow, flaky, and rude to a free service.
 
 ### Git hooks (husky)
 
@@ -88,11 +92,26 @@ prompt → AiProvider → extract JSON → Zod validate → [1 repair pass] → 
 
 `StoreDefinitionSchema` (`packages/core/src/schema.ts`) is imported by the API validator, the
 prompt builder, the HTTP DTOs, and the React renderer — one source of truth, no drift. It encodes
-domain rules as `superRefine` checks: exactly 8 products, exactly one home/about/contact page,
-home must contain a hero + products section, locale `ar-AE` ⇒ `direction: "rtl"`.
+domain rules as `superRefine` checks:
 
-Also in core: `cultural.ts` (locales, currencies, the curated `CULTURAL_CATEGORIES` vocabulary the
-AI must draw from) and `money.ts` (**all prices are integer minor units / fils** — 79.00 AED = 7900).
+- 8–30 products (the prompt asks for exactly 8; the schema leaves room);
+- exactly one home / about / contact page, and home must contain a hero + products section;
+- `direction` must match `directionForLocale(locale)` — derived from the **language**, so `ar-SA`
+  and `ur-PK` are RTL too. It used to compare against `ar-AE`, which meant the schema demanded a
+  Saudi store be left-to-right while generation set it right-to-left;
+- a categories section lists 3–24 categories and **may not name one no product belongs to**. A
+  dead link is a nav entry to an empty shelf, and the model produced them despite being asked not
+  to, so it is a constraint rather than a request.
+
+Also in core: `cultural.ts` (locales, currencies, `directionForLocale`, `currencyForLocale`, and
+the `CULTURAL_CATEGORIES` vocabulary — a _hint_ for Arab-market stores, not a checklist),
+`store-categories.ts` (the ten fixed platform categories), `localized.ts`, and `money.ts`
+(**all prices are integer minor units / fils** — 79.00 AED = 7900).
+
+**Platform category ≠ store category.** `STORE_CATEGORY_IDS` is a closed tuple of ten trades the
+merchant picks from; the categories _inside_ a generated store are the model's, per store. A
+perfume house and a Korean skincare brand are both `beauty` and share no catalogue. Collapsing
+the two layers turns a store builder into a template picker.
 
 Changing the schema has four downstream effects, all automatic: the prompt's JSON schema
 (`PromptService` derives it from the same Zod object via `zod-to-json-schema`), the DTO validation,
@@ -119,13 +138,24 @@ so they participate in DI and are present in testing modules too.
 - `AiController` is mounted at the **root** (`@Controller()`), so the real paths are
   `POST /generate` and `POST /generate/stream` — _not_ `/ai/generate`.
 - The AI provider is chosen at wire-up in `ai.module.ts` from `AI_PROVIDER` env
-  (`anthropic` | anything else → `MockProvider`). Everything depends on the `AiProvider` interface
+  (`anthropic` | `openai` | `gemini` | anything else → `MockProvider`), with
+  `AI_FALLBACK_PROVIDER` chaining a second. Everything depends on the `AiProvider` interface
   behind the `AI_PROVIDER` symbol token, never on a vendor SDK. `MockProvider` returns a
   deterministic valid store through the identical validation + persistence path — use it for
   offline dev, CI and demos.
 - `AiGenerationService.generate` gets exactly **one** repair attempt (re-prompting with the
   concrete Zod issues) and then throws. Never persist a store that failed validation. The
   one-attempt bound is asserted by test: an unbounded repair loop is an unbounded bill.
+- **`locale` and `currency` on `GenerationInput` are optional, and absent means "infer".** They
+  used to default to en-AE/AED and then overwrite whatever the model returned, so a London coffee
+  brand came back priced in dirhams. Present means the merchant chose, and the choice wins.
+- **The model may not supply `product.imageUrl`.** Asked for one it invents
+  `via.placeholder.com` URLs, which pass the contract's URL check and then block the real lookup.
+  `normalise` strips the field; `ImageSearchService` owns it.
+- `ImageSearchService` (`ai/images/`) finds real photographs at generation time from Openverse —
+  time-boxed, cached, one query per category, deduped across the page, denylisted, and unable to
+  fail a generation. Search context must be a _word_ (the trade), never the store description: a
+  sentence-long query matched nothing for every trade.
 - SSE streams coarse milestones (`theme_generated`, …), not raw tokens — the client only ever
   renders the final validated object. `generateStream` converts **every** failure into a terminal
   `generation_failed` event; a stream that ends without one leaves the client spinner running.
@@ -190,6 +220,25 @@ Note the ordering quirk: Zod runs `superRefine` only after the object parse succ
   Tailwind classes — the palette is per-store data.
 - `dangerouslySetInnerHTML` is never used, and must not be. Generated and merchant-edited copy is
   untrusted text; React's escaping is what makes an `<script>` payload in a product name inert.
+- **Interface language is not store language.** `lib/i18n/` holds the shell's dictionary; a
+  storefront carries its own language in its own data and is never translated there. An Arabic
+  store inside an English dashboard is correct.
+- The UI locale lives in a cookie, read on the server in `app/layout.tsx`, and sets `lang`/`dir`
+  on `<html>`. It must stay server-resolved: doing it on the client paints an English page and
+  then reverses the whole layout in front of the user.
+- Key parity between `en` and `ar` is a **compile error** — `ar` is typed
+  `Record<TranslationKey, string>`. The spec covers what types cannot: nothing blank, and Arabic
+  that is not silently a copy of the English string.
+- The switcher is the one surface allowed to show both languages, because naming the choice is its
+  job. Everywhere else renders exactly one. Never label a language with a flag alone — a flag
+  names a country, and Arabic is not the UAE.
+- Builder chrome: `BuilderTopBar` (back, breadcrumb, undo/redo, save, publish, language) and
+  `PreviewFrame` (page tabs, viewport toggle). Lifecycle actions belong to the document and stay
+  above it; the left panel is for editing only.
+- Product imagery degrades through a chain — the product's own `imageUrl`, then the curated
+  `photo-catalogue.ts` entry for its subject, then a deterministic gradient. `subjectFor` matches
+  Arabic as well as English; it used to strip non-`[a-z]` characters, so every product on an
+  Arabic storefront fell through to a gradient.
 
 ### Persistence
 
@@ -216,8 +265,19 @@ Kept current deliberately — `docs/qa-checklist.md` §12 is the authoritative, 
 - Metric values are per-process. That is correct for Prometheus (it scrapes and aggregates each
   instance), but the exported latency summary carries pre-computed quantiles, which cannot be
   aggregated — a bucketed histogram is the migration.
-- The responsive layouts were fixed at the code level but never eyeballed in a browser.
 - `AI_FALLBACK_PROVIDER` chains exactly two vendors.
+- **Application i18n is partial.** The landing page and `BuilderTopBar` switch language; the
+  dashboard, the builder's left panel (`BuilderClient`, `CategoryChooser`) and `PreviewFrame` do
+  not — `PreviewFrame`'s page tabs and viewport labels are hardcoded English. Their keys already
+  exist in both dictionaries, unused. A user switching to Arabic gets an Arabic landing page and
+  an English builder.
+- **No shared authenticated shell.** The dashboard has its own `<header>`, the builder has
+  `BuilderTopBar`. There is no `/stores` route, no account menu and no mobile menu.
+- The `date` photo subject was removed — every candidate turned out to be the calendar sense of
+  the word — so stores selling dates render gradients. `oud` and `bukhoor` share one pool of
+  three, so an eight-product fragrance grid repeats a photograph.
+- Google OAuth has never been run end to end. State signing, cookie attributes and callback
+  rejection are unit-tested; the consent screen needs real credentials.
 
 ## Traps worth knowing
 
@@ -233,6 +293,19 @@ Kept current deliberately — `docs/qa-checklist.md` §12 is the authoritative, 
   elsewhere will silently leave published pages stale for up to five minutes.
 - **Publishing is not part of saving.** `PATCH /store/:id/status` is the only thing that changes
   `status`; `save` deliberately preserves it.
+- **Stop the dev server before pushing.** `pre-push` ends in `pnpm build`, which writes to the
+  same `apps/web/.next` a running dev server is reading from. The push then fails with
+  "Failed to collect page data" for a route that is perfectly fine. `rm -rf apps/web/.next` and
+  retry. This looks exactly like a code defect and is not one.
+- **`dev-login` always returns the same demo user.** Two calls are one tenant, so a multi-tenancy
+  probe built on it proves nothing. Create a second `User` row directly and sign a session with
+  `JWT_SECRET` to test isolation for real.
+- **Openverse needs `category=photograph`.** Without it the index leans on public-domain scans,
+  and a perfume store comes back illustrated with botanical plates and 1920s magazine
+  advertisements — correctly licensed, on subject, and obviously not product photography.
+- **Grep the source, not the tree.** `apps/web/.next/types/**` is generated and full of `any` and
+  `@ts-ignore`. An audit that includes it reports violations the repository does not have;
+  exclude `.next`, `dist` and `node_modules` before believing a count.
 
 ## Reference docs
 
