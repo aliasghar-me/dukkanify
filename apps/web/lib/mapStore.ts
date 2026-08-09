@@ -19,6 +19,7 @@ interface ApiStore {
     priceMinor: number;
     category: string;
     imageSeed: string;
+    imageUrl?: string | null;
   }>;
   pages: Array<{
     type: PageDef["type"];
@@ -43,6 +44,7 @@ export function toStoreDefinition(api: ApiStore): StoreDefinition {
       priceMinor: p.priceMinor,
       category: p.category,
       imageSeed: p.imageSeed,
+      ...(p.imageUrl ? { imageUrl: p.imageUrl } : {}),
     })),
     pages: api.pages.map((page) => ({
       type: page.type,

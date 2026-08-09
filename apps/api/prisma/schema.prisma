@@ -103,7 +103,12 @@ model Product {
   priceMinor  Int
   currency    String  @default("AED")
   category    String
-  imageSeed   String // deterministic placeholder seed; no external asset needed
+  imageSeed   String // deterministic fallback seed; always present
+  // A real photograph, found at generation time. Nullable because it is a
+  // best-effort lookup against a third party: a store must be creatable when
+  // that lookup is slow, rate-limited or simply has nothing for the subject,
+  // and the renderer falls back to the curated catalogue and then a gradient.
+  imageUrl    String?
   order       Int     @default(0)
 
   @@index([storeId])

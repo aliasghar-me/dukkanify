@@ -136,6 +136,7 @@ export class StoresRepository {
           currency: def.currency,
           category: p.category,
           imageSeed: p.imageSeed,
+          imageUrl: p.imageUrl ?? null,
           order: i,
         })),
       });

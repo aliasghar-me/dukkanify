@@ -161,6 +161,7 @@ export interface SavedStore extends StoreSummary {
     priceMinor: number;
     category: string;
     imageSeed: string;
+    imageUrl?: string | null;
   }>;
   pages: Array<{
     type: StoreDefinition["pages"][number]["type"];

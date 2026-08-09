@@ -29,6 +29,7 @@ export interface RelationalStore {
     priceMinor: number;
     category: string;
     imageSeed: string;
+    imageUrl: string | null;
   }>;
   pages: Array<{
     type: string;
@@ -56,6 +57,9 @@ export function toStoreDefinition(
       priceMinor: p.priceMinor,
       category: p.category,
       imageSeed: p.imageSeed,
+      // Dropped rather than passed through as null: the contract makes it
+      // optional, and `undefined` is what "no photograph" means there.
+      ...(p.imageUrl ? { imageUrl: p.imageUrl } : {}),
     })),
     pages: row.pages.map((page) => ({
       type: page.type,
