@@ -82,7 +82,29 @@ export const ProductSchema = z.object({
   // minor units (fils). Positive integer, capped to a sane range.
   priceMinor: z.number().int().positive().max(100_000_00),
   category: z.string().min(1).max(40),
+  /**
+   * Deterministic key for choosing a fallback photograph or gradient. Always
+   * present, because something must render when there is no URL.
+   */
   imageSeed: z.string().min(1).max(60),
+  /**
+   * An actual photograph, when one is known.
+   *
+   * Optional and http(s)-only: it may come from the model, from a curated
+   * catalogue, or from a merchant pasting a link, and it may be absent or
+   * dead. The renderer degrades through URL -> catalogue photo -> gradient, so
+   * no value here can break a storefront. Constrained to a URL because this
+   * string reaches an `src` attribute — a `javascript:` or `data:` payload
+   * must never get that far.
+   */
+  imageUrl: z
+    .string()
+    .url()
+    .max(500)
+    .refine((u) => u.startsWith("http://") || u.startsWith("https://"), {
+      message: "must be an http(s) URL",
+    })
+    .optional(),
 });
 export type ProductDef = z.infer<typeof ProductSchema>;
 
@@ -98,7 +120,10 @@ const HeroSection = z.object({
 const CategoriesSection = z.object({
   type: z.literal("categories"),
   title: z.string().min(1).max(80),
-  categories: z.array(z.string().min(1).max(40)).min(2).max(24),
+  // Three is the floor. Two was enough to prove the section worked, but a
+  // storefront that offers a shopper two shelves has not really been
+  // merchandised, and the brief asks for three with four to eight typical.
+  categories: z.array(z.string().min(1).max(40)).min(3).max(24),
 });
 
 const ProductsSection = z.object({

@@ -407,7 +407,7 @@ describe("AiGenerationService — dead category links", () => {
     const store = validStore();
     store.products = store.products.map((p, i) => ({
       ...p,
-      category: i < 4 ? "Perfume" : "Oud",
+      category: ["Perfume", "Oud", "Bukhoor"][i % 3]!,
     }));
     const home = store.pages[0]!;
     home.sections = [
@@ -415,7 +415,7 @@ describe("AiGenerationService — dead category links", () => {
       {
         type: "categories",
         title: "Our Collections",
-        categories: ["Perfume", "Oud", "Gifts"],
+        categories: ["Perfume", "Oud", "Bukhoor", "Gifts"],
       },
       ...home.sections.slice(1),
     ] as never;
@@ -432,19 +432,24 @@ describe("AiGenerationService — dead category links", () => {
     expect(section?.type === "categories" && section.categories).toEqual([
       "Perfume",
       "Oud",
+      "Bukhoor",
     ]);
     // One call, not two: re-prompting to delete a string is not worth a round trip.
     expect(provider.calls).toHaveLength(1);
   });
 
   it("leaves a section alone when dropping would take it below the minimum", async () => {
-    // Two categories is the floor. Healing into an invalid store would trade a
-    // dead link for a rejected one, so the validator handles this case instead.
+    // Three categories is the floor. Healing into an invalid store would trade
+    // a dead link for a rejected one, so the validator handles this instead.
     const store = validStore();
     store.products = store.products.map((p) => ({ ...p, category: "Perfume" }));
     store.pages[0]!.sections = [
       store.pages[0]!.sections[0]!,
-      { type: "categories", title: "Collections", categories: ["Perfume", "Gifts"] },
+      {
+        type: "categories",
+        title: "Collections",
+        categories: ["Perfume", "Gifts", "Oud"],
+      },
       ...store.pages[0]!.sections.slice(1),
     ] as never;
 

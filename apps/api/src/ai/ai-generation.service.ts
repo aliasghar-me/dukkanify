@@ -314,10 +314,13 @@ function withArabicFonts(theme: StoreDefinition["theme"]): StoreDefinition["them
  * rule stays as the guarantee rather than the mechanism.
  *
  * Deliberately conservative: nothing is invented, only dropped, and a section
- * that would fall below the two-category minimum is left untouched so the
+ * that would fall below the schema's category minimum is left untouched so the
  * validator still rejects it. Malformed input is passed straight through —
  * this is not the place that decides what a valid store looks like.
  */
+/** Mirrors the floor in CategoriesSection; healing below it is not healing. */
+const MIN_CATEGORIES = 3;
+
 function dropUnsoldCategories(json: unknown): unknown {
   if (typeof json !== "object" || json === null) return json;
   const store = json as Record<string, unknown>;
@@ -338,7 +341,8 @@ function dropUnsoldCategories(json: unknown): unknown {
       if (s?.type !== "categories" || !Array.isArray(s.categories)) return section;
 
       const kept = s.categories.filter((c) => typeof c === "string" && sold.has(c));
-      if (kept.length === s.categories.length || kept.length < 2) return section;
+      if (kept.length === s.categories.length || kept.length < MIN_CATEGORIES)
+        return section;
       return { ...s, categories: kept };
     });
 

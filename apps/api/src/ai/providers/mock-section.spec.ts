@@ -106,7 +106,7 @@ describe("AiGenerationService.regenerateSection — against the real mock", () =
         categories: {
           type: "categories",
           title: "Shop by",
-          categories: ["Oud", "Gifts"],
+          categories: ["Oud", "Perfume", "Gifts"],
         },
         products: { type: "products", title: "Our range" },
         richText: { type: "richText", title: "Our story", body: "Founded in Dubai." },

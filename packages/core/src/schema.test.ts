@@ -378,7 +378,7 @@ describe("StoreDefinition — categories must be sold", () => {
 
   it("accepts a section listing only categories something is filed under", () => {
     const result = StoreDefinitionSchema.safeParse(
-      storeWithCategories(["Perfume", "Oud"], ["Perfume", "Oud"]),
+      storeWithCategories(["Perfume", "Oud", "Bukhoor"], ["Perfume", "Oud", "Bukhoor"]),
     );
     expect(result.success).toBe(true);
   });
@@ -388,7 +388,7 @@ describe("StoreDefinition — categories must be sold", () => {
     // gift. The nav link goes to an empty shelf, so it is caught here where the
     // repair pass can still fix it.
     const result = StoreDefinitionSchema.safeParse(
-      storeWithCategories(["Perfume", "Gifts"], ["Perfume"]),
+      storeWithCategories(["Perfume", "Oud", "Gifts"], ["Perfume", "Oud"]),
     );
     expect(result.success).toBe(false);
     if (result.success) return;
@@ -397,7 +397,7 @@ describe("StoreDefinition — categories must be sold", () => {
 
   it("is spelling-sensitive, because the renderer matches on the string", () => {
     const result = StoreDefinitionSchema.safeParse(
-      storeWithCategories(["perfume", "Oud"], ["Perfume", "Oud"]),
+      storeWithCategories(["perfume", "Oud", "Bukhoor"], ["Perfume", "Oud", "Bukhoor"]),
     );
     expect(result.success).toBe(false);
   });
@@ -420,5 +420,68 @@ describe("StoreDefinition — direction follows the language", () => {
     store.locale = "ar-SA";
     store.direction = "ltr";
     expect(StoreDefinitionSchema.safeParse(store).success).toBe(false);
+  });
+});
+
+/**
+ * Product imagery (§7). The field is the only place a model-supplied string
+ * reaches an `src` attribute, so what it refuses matters more than what it
+ * accepts.
+ */
+describe("ProductSchema — image URL", () => {
+  function withImage(value: unknown) {
+    const store = validStore() as Record<string, unknown>;
+    (store.products as Record<string, unknown>[])[0]!.imageUrl = value;
+    return StoreDefinitionSchema.safeParse(store);
+  }
+
+  it("accepts an https photograph", () => {
+    expect(withImage("https://cdn.example.com/oud.jpg").success).toBe(true);
+  });
+
+  it("stays optional, because most products have no known photograph", () => {
+    expect(StoreDefinitionSchema.safeParse(validStore()).success).toBe(true);
+  });
+
+  it.each([
+    ["a javascript: payload", "javascript:alert(1)"],
+    ["a data: URI", "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=="],
+    ["a bare path", "/uploads/oud.jpg"],
+    ["prose", "a photo of oud"],
+    ["an empty string", ""],
+    ["a number", 42],
+  ])("rejects %s", (_label, value) => {
+    // These would each become an `src`. A scheme check at the boundary is
+    // cheaper and more reliable than remembering to sanitise at every render.
+    expect(withImage(value).success).toBe(false);
+  });
+});
+
+describe("categories section — three is the floor", () => {
+  function withCategoryCount(n: number) {
+    const store = validStore();
+    const names = ["Perfume", "Oud", "Bukhoor", "Gifts"].slice(0, n);
+    store.products = store.products.map((p, i) => ({
+      ...p,
+      category: names[i % names.length]!,
+    }));
+    store.pages[0]!.sections = [
+      store.pages[0]!.sections[0]!,
+      { type: "categories", title: "Collections", categories: names },
+      ...store.pages[0]!.sections.slice(1),
+    ] as never;
+    return StoreDefinitionSchema.safeParse(store);
+  }
+
+  it("rejects a two-shelf storefront", () => {
+    expect(withCategoryCount(2).success).toBe(false);
+  });
+
+  it("accepts three", () => {
+    expect(withCategoryCount(3).success).toBe(true);
+  });
+
+  it("accepts four", () => {
+    expect(withCategoryCount(4).success).toBe(true);
   });
 });
