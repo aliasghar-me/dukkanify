@@ -255,16 +255,16 @@ javascript:alert(1)            {{constructor.constructor('alert(1)')()}}
 
 Not automated cheaply, and genuinely unverified until run by hand.
 
-| #    | Area                                                                      | Status                                                                                                                                                                     |
-| ---- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 11.1 | Full Google OAuth round trip with real credentials                        | ⬜                                                                                                                                                                         |
-| 11.2 | Real-provider generation quality across 20–50 prompts (§3.9)              | ⬜                                                                                                                                                                         |
-| 11.3 | Responsive sweep at 320/375/390/414/768/1024/1280/1440/1920 px            | 🟡 Audited and fixed at the code level (wrapping headers, stepped type scale, `min-w-0` truncation, narrower mobile gutters); not yet eyeballed in a browser at each width |
-| 11.4 | Chrome, Safari, Firefox, Edge, iOS Safari, Android Chrome                 | ⬜                                                                                                                                                                         |
-| 11.5 | Arabic/RTL visual review — mixed scripts, no overflow, icons not mirrored | 🟡 Architecture ready (`dir`/`lang` on the storefront root, flex + logical spacing); visual sign-off pending                                                               |
-| 11.6 | Keyboard-only navigation and screen-reader pass                           | 🟡 Landmarks, labelled inputs, `aria-live` on loading states, visible focus rings in place; not audited end to end                                                         |
-| 11.7 | DevTools offline / Slow 3G                                                | 🟡 `ApiError` handles network failure with a real message and a retry; not exercised under throttling                                                                      |
-| 11.8 | Load test at 50–100 concurrent generations                                | ⬜                                                                                                                                                                         |
+| #    | Area                                                                      | Status                                                                                                                                                                                                                                                                                         |
+| ---- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 11.1 | Full Google OAuth round trip with real credentials                        | ⬜                                                                                                                                                                                                                                                                                             |
+| 11.2 | Real-provider generation quality across 20–50 prompts (§3.9)              | ⬜                                                                                                                                                                                                                                                                                             |
+| 11.3 | Responsive sweep at 320/375/390/414/768/1024/1280/1440/1920 px            | ✅ Driven in headless Chrome across all nine widths × landing, dashboard, builder, public storefront: 36/36 with zero horizontal overflow and no page errors. Screenshots reviewed at 320/768/1440. Caveat: the dashboard's `View live →` links are ~20px tall, under the 44px touch guideline |
+| 11.4 | Chrome, Safari, Firefox, Edge, iOS Safari, Android Chrome                 | ⬜                                                                                                                                                                                                                                                                                             |
+| 11.5 | Arabic/RTL visual review — mixed scripts, no overflow, icons not mirrored | 🟡 Architecture ready (`dir`/`lang` on the storefront root, flex + logical spacing); visual sign-off pending                                                                                                                                                                                   |
+| 11.6 | Keyboard-only navigation and screen-reader pass                           | 🟡 Landmarks, labelled inputs, `aria-live` on loading states, visible focus rings in place; not audited end to end                                                                                                                                                                             |
+| 11.7 | DevTools offline / Slow 3G                                                | 🟡 `ApiError` handles network failure with a real message and a retry; not exercised under throttling                                                                                                                                                                                          |
+| 11.8 | Load test at 50–100 concurrent generations                                | ⬜                                                                                                                                                                                                                                                                                             |
 
 ---
 
@@ -279,8 +279,10 @@ Listed here so they are found here rather than in review.
    aggregates at query time (`/health/metrics/prometheus`) — but the latency summary exports
    pre-computed quantiles, which cannot be aggregated across instances. A bucketed histogram
    is the migration. Rate-limit counters are shared through Redis when `REDIS_URL` is set.
-3. **No visual responsive sign-off** (§11.3). The layouts were audited and fixed at the code
-   level; nobody has looked at them in a browser at each width.
+3. **The `date` photo subject has no photographs.** Every candidate turned out to be the
+   calendar sense of the word rather than the fruit, so the subject was removed and stores
+   selling dates render gradient placeholders. `oud` and `bukhoor` also share one pool of
+   three, so an eight-product fragrance grid repeats a photograph twice.
 4. **`AI_FALLBACK_PROVIDER` chains two vendors, not three.** An arbitrary-length chain is a
    config-parsing change, not an architectural one.
 
@@ -310,7 +312,7 @@ The sequenced plan for closing these is [`next-phases.md`](next-phases.md).
 | Git history                       | Must pass | ✅ commitlint locally and in CI           |
 | Production build & boot           | Must pass | ✅ CI boots the artefact                  |
 | Clean-machine setup               | Must pass | ✅ CI                                     |
-| Mobile responsive                 | Must pass | 🟡 §11.3 — code-level only                |
+| Mobile responsive                 | Must pass | ✅ §11.3 — 36/36 viewports, no overflow   |
 
 ### Automatic blockers — none present
 
