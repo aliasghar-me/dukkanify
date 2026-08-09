@@ -111,7 +111,9 @@ describe("PromptService — repair prompt", () => {
 
 describe("PromptService — platform category", () => {
   it("names the selected trade and forbids drifting out of it", () => {
-    const system = prompts.buildSystemPrompt(defaultCulturalContext(), "beauty");
+    const system = prompts.buildSystemPrompt(defaultCulturalContext(), {
+      category: "beauty",
+    });
     expect(system).toContain("Beauty & Personal Care");
     expect(system).toContain("never return a different kind of");
   });
@@ -126,12 +128,60 @@ describe("PromptService — platform category", () => {
     // The category narrows the domain; it must never outrank the request. A
     // beauty store selling Korean skincare and one selling oud share a category
     // and nothing else.
-    const system = prompts.buildSystemPrompt(defaultCulturalContext(), "electronics");
+    const system = prompts.buildSystemPrompt(defaultCulturalContext(), {
+      category: "electronics",
+    });
     expect(system).toContain("takes priority");
   });
 
   it("asks for the assessment's eight products, not a full catalogue", () => {
     const system = prompts.buildSystemPrompt(defaultCulturalContext());
     expect(system).toContain("EXACTLY 8 products");
+  });
+});
+
+describe("PromptService — market inference", () => {
+  it("hands the model a market when the merchant pinned one", () => {
+    const system = prompts.buildSystemPrompt(
+      defaultCulturalContext({ locale: "en-AE", currency: "AED" }),
+      { market: "pinned" },
+    );
+    expect(system).toContain("Cultural context for this store");
+    expect(system).toContain("the merchant's market");
+    expect(system).not.toContain("has NOT pinned a market");
+  });
+
+  it("asks the model to read the market out of the request when nobody pinned one", () => {
+    // The regression this guards: locale and currency used to default to en-AE
+    // and AED, so "a coffee brand in London" came back priced in dirhams. The
+    // model can only avoid that if it is told it gets to choose.
+    const system = prompts.buildSystemPrompt(defaultCulturalContext(), {
+      market: "inferred",
+    });
+    expect(system).toContain("has NOT pinned a market");
+    expect(system).not.toContain("Cultural context for this store");
+  });
+
+  it("lists the markets it is allowed to choose from", () => {
+    const system = prompts.buildSystemPrompt(defaultCulturalContext(), {
+      market: "inferred",
+    });
+    for (const value of ["en-US", "USD", "en-PK", "PKR", "en-GB", "GBP"]) {
+      expect(system).toContain(value);
+    }
+  });
+
+  it("still demands Arabic-capable fonts when inferring an RTL locale", () => {
+    // The pinned path states this only for a known-RTL store; the inferred path
+    // does not know yet, so the rule has to travel with the invitation.
+    const system = prompts.buildSystemPrompt(defaultCulturalContext(), {
+      market: "inferred",
+    });
+    expect(system).toContain("Cairo or Tajawal");
+  });
+
+  it("falls back to a pinned market, preserving the prompt-only behaviour", () => {
+    const system = prompts.buildSystemPrompt(defaultCulturalContext());
+    expect(system).toContain("Cultural context for this store");
   });
 });

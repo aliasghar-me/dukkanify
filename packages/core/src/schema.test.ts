@@ -305,13 +305,30 @@ describe("GenerationInput contract", () => {
     expect(result.data.prompt).toBe("Create a luxury perfume store for UAE customers.");
   });
 
-  it("defaults locale and currency so the client cannot omit them into undefined", () => {
+  it("leaves locale and currency absent so an unstated market can be inferred", () => {
+    // This test asserted the opposite until the defaults were removed. They
+    // filled in en-AE and AED, and generation then wrote those over whatever
+    // the model returned — so "a coffee brand in London" came back priced in
+    // dirhams. Absent is now meaningfully different from chosen, and the
+    // difference is the whole fix: only a real choice overrides the model.
     const result = GenerationInputSchema.safeParse({
-      prompt: "A modern Dubai fashion store.",
+      prompt: "A specialty coffee brand for young professionals in London.",
     });
     expect(result.success).toBe(true);
     if (!result.success) return;
-    expect(result.data.locale).toBe("en-AE");
+    expect(result.data.locale).toBeUndefined();
+    expect(result.data.currency).toBeUndefined();
+  });
+
+  it("keeps a market the merchant did state", () => {
+    const result = GenerationInputSchema.safeParse({
+      prompt: "A modern Dubai fashion store.",
+      locale: "ar-AE",
+      currency: "AED",
+    });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.locale).toBe("ar-AE");
     expect(result.data.currency).toBe("AED");
   });
 

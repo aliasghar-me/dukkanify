@@ -3,6 +3,7 @@ import {
   supportsArabic,
   parseStoreDefinition,
   defaultCulturalContext,
+  directionForLocale,
   slugify,
   SectionSchema,
   type GenerationInput,
@@ -59,7 +60,15 @@ export class AiGenerationService {
       locale: input.locale,
       currency: input.currency,
     });
-    const system = this.prompts.buildSystemPrompt(ctx, input.category);
+    // `ctx` always holds a locale and a currency, so it cannot answer whether
+    // the merchant actually chose them. That distinction decides whether the
+    // model is told its market or asked to read one out of the request.
+    const market =
+      input.locale !== undefined || input.currency !== undefined ? "pinned" : "inferred";
+    const system = this.prompts.buildSystemPrompt(ctx, {
+      category: input.category,
+      market,
+    });
 
     // Attempt 1
     let raw = await this.provider.complete({
@@ -240,18 +249,27 @@ export class AiGenerationService {
   }
 
   /**
-   * Final safety net: the merchant chose the locale and currency, so the model
-   * does not get a vote on them, and the slug is re-derived rather than trusted.
+   * Final safety net. A merchant who pinned a market outranks the model; a
+   * merchant who did not keeps whatever market the model read out of their
+   * request. Direction is always re-derived rather than trusted, and the slug
+   * is re-slugified.
+   *
+   * Overwriting unconditionally is what used to price a London coffee brand in
+   * dirhams: the default flowed in as an explicit choice and won.
    */
   private normalise(store: StoreDefinition, input: GenerationInput): StoreDefinition {
-    const isRtl = input.locale === "ar-AE";
+    const locale = input.locale ?? store.locale;
+    // Derived from the language, so ar-SA and ur-PK are right-to-left too —
+    // comparing against "ar-AE" alone silently broke the moment the locale
+    // list grew past the two the builder first offered.
+    const direction = directionForLocale(locale);
     return {
       ...store,
       slug: slugify(store.slug || store.name),
-      locale: input.locale,
-      currency: input.currency,
-      direction: isRtl ? "rtl" : "ltr",
-      theme: isRtl ? withArabicFonts(store.theme) : store.theme,
+      locale,
+      currency: input.currency ?? store.currency,
+      direction,
+      theme: direction === "rtl" ? withArabicFonts(store.theme) : store.theme,
     };
   }
 }

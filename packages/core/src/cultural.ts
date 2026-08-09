@@ -72,6 +72,32 @@ export interface CulturalContext {
   market: string; // e.g. "UAE"
 }
 
+/**
+ * The currency a market ordinarily trades in.
+ *
+ * Only used when a merchant pins a locale but says nothing about money — the
+ * point of pinning en-PK is a store priced in rupees, not one that inherits
+ * whatever default happened to be lying around. When nothing is pinned at all,
+ * the model chooses both from the request instead; this map is not consulted.
+ */
+const CURRENCY_BY_REGION: Record<string, Currency> = {
+  AE: "AED",
+  SA: "SAR",
+  GB: "GBP",
+  US: "USD",
+  PK: "PKR",
+  IN: "INR",
+  FR: "EUR",
+  DE: "EUR",
+};
+
+export function currencyForLocale(locale: Locale): Currency {
+  const region = locale.split("-")[1];
+  // `region &&` would let an empty string through as the result under
+  // noUncheckedIndexedAccess; the lookup has to be the only thing that answers.
+  return (region === undefined ? undefined : CURRENCY_BY_REGION[region]) ?? "AED";
+}
+
 export function directionForLocale(locale: Locale): Direction {
   // Direction follows the *language*, not one specific locale. Hard-coding
   // "ar-AE" left ar-SA and ur-PK rendering left-to-right the moment the locale

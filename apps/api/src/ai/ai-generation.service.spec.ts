@@ -330,3 +330,69 @@ describe("MockProvider end-to-end through the real pipeline", () => {
     }
   });
 });
+
+describe("AiGenerationService — market normalisation", () => {
+  /**
+   * The bug these cover: locale and currency defaulted to en-AE and AED, and
+   * normalise wrote those defaults over whatever the model returned. Every
+   * store was therefore a UAE store, no matter what the merchant asked for —
+   * "affordable gaming accessories for students in the US" came back in
+   * dirhams. Which half is authoritative now depends on whether the merchant
+   * actually chose.
+   */
+  it("keeps the market the model inferred when the merchant pinned none", async () => {
+    const store = validStore();
+    store.locale = "en-US";
+    store.currency = "USD";
+    const { service } = makeService(scriptedProvider(JSON.stringify(store)));
+
+    const result = await service.generate({
+      prompt: "Create an affordable gaming accessories store for US students.",
+    });
+
+    expect(result.locale).toBe("en-US");
+    expect(result.currency).toBe("USD");
+  });
+
+  it("lets a pinned market overrule the model", async () => {
+    const store = validStore();
+    store.locale = "en-US";
+    store.currency = "USD";
+    const { service } = makeService(scriptedProvider(JSON.stringify(store)));
+
+    const result = await service.generate({
+      prompt: "Create an affordable gaming accessories store.",
+      locale: "en-AE",
+      currency: "AED",
+    });
+
+    expect(result.locale).toBe("en-AE");
+    expect(result.currency).toBe("AED");
+  });
+
+  it("derives direction from the language, not from one hard-coded locale", async () => {
+    // ar-SA is right-to-left for exactly the same reason ar-AE is. Comparing
+    // against "ar-AE" alone rendered a Saudi store left-to-right.
+    const store = validStore();
+    store.locale = "ar-SA";
+    store.direction = "ltr";
+    const { service } = makeService(scriptedProvider(JSON.stringify(store)));
+
+    const result = await service.generate({
+      prompt: "Create a luxury oud house for customers in Riyadh.",
+    });
+
+    expect(result.direction).toBe("rtl");
+    // And an RTL store must not keep a Latin-only type stack.
+    expect(["Cairo", "Tajawal"]).toContain(result.theme.typography.headingFont);
+  });
+
+  it("leaves a Latin store's direction and fonts alone", async () => {
+    const { service } = makeService(scriptedProvider(JSON.stringify(validStore())));
+
+    const result = await service.generate({ prompt: "Create a perfume store." });
+
+    expect(result.direction).toBe("ltr");
+    expect(result.theme.typography.headingFont).toBe("Playfair Display");
+  });
+});

@@ -245,8 +245,21 @@ export const GenerationInputSchema = z.object({
    * ids are closed, the catalogue inside the resulting store is not.
    */
   category: z.enum(STORE_CATEGORY_IDS).optional(),
-  locale: z.enum(LOCALES).default("en-AE"),
-  currency: z.enum(CURRENCIES).default("AED"),
+  /**
+   * Market pins — both optional, and absent by default.
+   *
+   * They used to default to en-AE and AED, which quietly made every store a
+   * UAE store: "affordable gaming accessories for students in the US" came
+   * back priced in dirhams, because the default overwrote the model's own
+   * reading of the request after generation.
+   *
+   * Absent now means *infer from the prompt*, which is what a merchant who
+   * wrote "in London" plainly meant. Present means the merchant chose, and the
+   * choice wins over anything the model returns — that is the whole reason to
+   * keep the fields rather than always inferring.
+   */
+  locale: z.enum(LOCALES).optional(),
+  currency: z.enum(CURRENCIES).optional(),
 });
 export type GenerationInput = z.infer<typeof GenerationInputSchema>;
 

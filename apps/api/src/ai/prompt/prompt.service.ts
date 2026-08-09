@@ -9,6 +9,8 @@ import {
   type SectionDef,
   type SectionType,
   CULTURAL_CATEGORIES,
+  LOCALES,
+  CURRENCIES,
 } from "@dukkanify/core";
 import { zodToJsonSchema } from "./zod-to-json-schema";
 
@@ -24,11 +26,19 @@ import { zodToJsonSchema } from "./zod-to-json-schema";
 @Injectable()
 export class PromptService {
   /**
-   * @param category The Dukkanify platform category the merchant selected, if
-   * any. It narrows the domain; the merchant's own words still decide the
-   * specifics, which is why it appears as context rather than as a rule.
+   * @param options.category The Dukkanify platform category the merchant
+   * selected, if any. It narrows the domain; the merchant's own words still
+   * decide the specifics, which is why it appears as context rather than a rule.
+   * @param options.market Whether the merchant pinned a locale and currency
+   * (`"pinned"`) or left them to be read out of the request (`"inferred"`).
+   * `ctx` carries defaults either way, so this flag is the only thing that
+   * distinguishes "the merchant chose AED" from "nobody has chosen yet".
    */
-  buildSystemPrompt(ctx: CulturalContext, category?: StoreCategoryId): string {
+  buildSystemPrompt(
+    ctx: CulturalContext,
+    options: { category?: StoreCategoryId; market?: "pinned" | "inferred" } = {},
+  ): string {
+    const { category, market = "pinned" } = options;
     const schema = JSON.stringify(zodToJsonSchema(StoreDefinitionSchema), null, 2);
     return [
       "You are the Dukkanify Store Architect.",
@@ -45,16 +55,38 @@ export class PromptService {
             "",
           ]
         : []),
-      "Cultural context for this store:",
-      `- locale: ${ctx.locale}  (direction: ${ctx.direction})`,
-      `- currency: ${ctx.currency}   market: ${ctx.market}`,
-      "The locale and currency above are the merchant's market. Write for that",
-      "market specifically — its cities, its idiom, its price expectations — and",
-      "price everything in that currency. A store for Karachi is not a store for",
-      "Dubai with the numbers changed.",
-      "When the market is Arab, honour an authentic identity. When locale is",
-      "ar-AE, write ALL customer-facing text in natural Arabic and set",
-      'direction to "rtl". When en-AE, write in English and use "ltr".',
+      ...(market === "pinned"
+        ? [
+            "Cultural context for this store:",
+            `- locale: ${ctx.locale}  (direction: ${ctx.direction})`,
+            `- currency: ${ctx.currency}   market: ${ctx.market}`,
+            "The locale and currency above are the merchant's market. Write for that",
+            "market specifically — its cities, its idiom, its price expectations — and",
+            "price everything in that currency. A store for Karachi is not a store for",
+            "Dubai with the numbers changed.",
+            "When the market is Arab, honour an authentic identity. When locale is",
+            "ar-AE, write ALL customer-facing text in natural Arabic and set",
+            'direction to "rtl". When en-AE, write in English and use "ltr".',
+          ]
+        : [
+            // Nobody has chosen a market, so the request is the only evidence of
+            // one — and it usually says so outright ("for students in the US",
+            // "in Lahore"). Defaulting instead of reading it is how a London
+            // coffee brand ends up priced in dirhams.
+            "The merchant has NOT pinned a market. Read it out of the request and",
+            "choose the locale and currency yourself: students in the US is en-US",
+            "and USD, a barber in Lahore is en-PK and PKR, an atelier in Dubai is",
+            "en-AE and AED. Then write for that market specifically — its cities,",
+            "its idiom, its price expectations — and price everything in the",
+            "currency you chose. A store for Karachi is not a store for Dubai with",
+            "the numbers changed.",
+            `Allowed locales: ${LOCALES.join(", ")}.`,
+            `Allowed currencies: ${CURRENCIES.join(", ")}.`,
+            "Write ALL customer-facing text in the language of the locale you pick.",
+            'An Arabic or Urdu locale requires natural script, direction "rtl", and',
+            "Cairo or Tajawal fonts — the other families have no Arabic glyphs.",
+            "If the request names no place at all, default to en-AE and AED.",
+          ]),
       "",
       "Hard rules — a response that breaks any of these is rejected:",
       "1. Output ONLY a single JSON object. No markdown fences, no prose.",
@@ -77,7 +109,7 @@ export class PromptService {
       "6. The categories in that section must be the same ones used on the",
       "   products, spelled identically. A category nobody sells is a dead link.",
       "7. Colours are hex (#RRGGBB). Fonts must come from the allowed enums.",
-      ...(ctx.direction === "rtl"
+      ...(market === "pinned" && ctx.direction === "rtl"
         ? [
             "   For this Arabic store, headingFont and bodyFont MUST be Cairo or",
             "   Tajawal — the other families have no Arabic glyphs and would render",
