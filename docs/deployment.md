@@ -127,3 +127,113 @@ fallback inside `lib/env.ts`, left as unreachable code once
 `process.env.NEXT_PUBLIC_API_URL` has been inlined ahead of it. Its presence
 proves nothing either way. The build either failed with the message above or the
 configured origin was inlined; there is no third outcome.
+
+---
+
+# Production on a VPS (Docker + Caddy)
+
+The Vercel notes above still describe a valid deployment. This section covers
+the containerised deployment to a self-managed VPS, which is what
+`docker-compose.prod.yml` and `.github/workflows/deploy.yml` implement.
+
+```
+                    Caddy (already on the host, serving other apps too)
+                     │
+   dukkanify.aliasghar.me ──────────▶ 127.0.0.1:3000   web   (Next standalone)
+   api-dukkanify.aliasghar.me ──────▶ 127.0.0.1:4000   api   (NestJS)
+                                                        │
+                                          127.0.0.1:5432 postgres  (named volume)
+                                          127.0.0.1:6379 redis
+```
+
+Nothing but Caddy listens on a public interface. Postgres and Redis are bound
+to loopback in compose, so they stay private regardless of what the VPS
+firewall allows.
+
+## Caddy — append, never replace
+
+The host's Caddyfile serves other applications. Add these two blocks; do not
+rewrite the file.
+
+```caddy
+dukkanify.aliasghar.me {
+	encode gzip zstd
+	reverse_proxy 127.0.0.1:3000
+}
+
+api-dukkanify.aliasghar.me {
+	encode gzip zstd
+	reverse_proxy 127.0.0.1:4000
+}
+```
+
+Then, in this order:
+
+```bash
+caddy validate --config /etc/caddy/Caddyfile   # refuses to reload a broken file
+systemctl reload caddy                          # reload, not restart
+curl -I https://<an existing site>              # prove the other apps still serve
+```
+
+Caddy obtains and renews the TLS certificates itself. That requires the two A
+records to already point at the VPS — certificate issuance fails otherwise, and
+the failure looks like a Caddy problem rather than a DNS one.
+
+## First deploy
+
+```bash
+git clone <repo> /srv/dukkanify && cd /srv/dukkanify
+git checkout prod
+cp .env.production.example .env.production   # then fill it in; never commit it
+docker compose -f docker-compose.prod.yml --env-file .env.production --profile migrate run --rm migrate
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+## Everyday operations
+
+| Task                | Command                                                                        |
+| ------------------- | ------------------------------------------------------------------------------ |
+| Deploy              | push to `prod` — CI does the rest                                              |
+| Health              | `curl https://api-dukkanify.aliasghar.me/health`                               |
+| Logs                | `docker compose -f docker-compose.prod.yml logs -f api`                        |
+| Restart one service | `docker compose -f docker-compose.prod.yml restart api`                        |
+| Migrate             | `docker compose -f docker-compose.prod.yml --profile migrate run --rm migrate` |
+| Rollback            | `git checkout <previous sha> && docker compose ... up -d --build`              |
+
+Rollback is a redeploy of an earlier commit. It does **not** roll back the
+database: `migrate deploy` is additive, so an older image must still work
+against the newer schema. Write migrations that add rather than rename or drop,
+and a rollback stays safe.
+
+## Migrations
+
+`prisma migrate deploy` only. It applies pending migrations and never rewrites
+history. `migrate reset` and `db push` destroy data and must never run against
+production — the deploy workflow uses neither.
+
+## CI/CD
+
+`.github/workflows/deploy.yml`, triggered by a push to `prod`.
+
+```
+push to prod → gate: typecheck · lint · test · build
+                 │ fails ⇒ stop. The server is never contacted and the
+                 │          running version keeps serving.
+                 ▼
+             deploy: ssh → git reset --hard origin/prod → docker build
+                     → migrate deploy → up -d → wait for healthy
+                 ▼
+             smoke: web 200 · /health 200 · /store 401 · CORS names the frontend
+```
+
+Build happens before restart, so a broken build cannot replace a working
+container. The health wait polls the container's own healthcheck rather than
+sleeping a fixed interval, and dumps the API log before failing.
+
+### Required GitHub secrets
+
+`VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (private key, ed25519), `VPS_PORT`
+(optional, defaults to 22), `VPS_APP_DIR`.
+
+Key authentication only. A password in CI would be readable by every workflow
+run and cannot be scoped or rotated per-service.

@@ -1,0 +1,104 @@
+# Production deployment.
+#
+# Two jobs on purpose. `gate` is the same check developers run locally; only if
+# it passes does `deploy` touch the server. A build that fails here never
+# reaches the VPS, so the currently running version stays up — which is the
+# whole point of separating them.
+name: Deploy
+
+on:
+  push:
+    branches: [prod]
+  # Manual re-run, for redeploying the same commit after fixing infrastructure
+  # rather than by pushing an empty commit.
+  workflow_dispatch:
+
+concurrency:
+  # Two deploys racing on one server interleave migrations and restarts.
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # `verify` is core build → lint → format:check → typecheck → test.
+      - run: pnpm verify
+      - name: Production build
+        # The web build fails loudly without this: NEXT_PUBLIC_* is inlined, so
+        # a missing value would ship a bundle pointing at localhost.
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://api-dukkanify.aliasghar.me' }}
+        run: pnpm build
+
+  deploy:
+    name: Deploy to VPS
+    needs: gate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          # Fail the step on the first failing command rather than running on
+          # into a restart with a half-built image.
+          script_stops: true
+          script: |
+            set -euo pipefail
+            cd "${{ secrets.VPS_APP_DIR }}"
+
+            git fetch --all --prune
+            git checkout prod
+            git reset --hard origin/prod
+
+            # Build first. If this fails the step stops here and the containers
+            # currently serving traffic are untouched.
+            docker compose -f docker-compose.prod.yml --env-file .env.production build
+
+            # Additive only. Never `migrate reset`, never `db push`.
+            docker compose -f docker-compose.prod.yml --env-file .env.production \
+              --profile migrate run --rm migrate
+
+            docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+
+            # Wait for the API's own healthcheck to report healthy rather than
+            # sleeping a fixed number of seconds and hoping.
+            for i in $(seq 1 30); do
+              state=$(docker inspect -f '{{.State.Health.Status}}' dukkanify-api-1 2>/dev/null || echo starting)
+              [ "$state" = "healthy" ] && break
+              sleep 4
+            done
+            [ "$state" = "healthy" ] || { docker compose -f docker-compose.prod.yml logs api --tail 50; exit 1; }
+
+            docker image prune -f
+
+      - name: Smoke tests against the public URLs
+        env:
+          WEB: https://dukkanify.aliasghar.me
+          API: https://api-dukkanify.aliasghar.me
+        run: |
+          set -euo pipefail
+          code() { curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$@"; }
+
+          test "$(code "$WEB/")" = "200"
+          test "$(code "$API/health")" = "200"
+          # Protected endpoints must refuse anonymous callers in production.
+          test "$(code "$API/store")" = "401"
+          # And CORS must name the frontend, never a wildcard.
+          curl -s -D - -o /dev/null -H "Origin: $WEB" "$API/health" \
+            | grep -qi "access-control-allow-origin: $WEB"
+          echo "smoke tests passed"
