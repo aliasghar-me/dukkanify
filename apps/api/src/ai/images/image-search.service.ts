@@ -182,9 +182,14 @@ export class ImageSearchService {
     // meaningless alone: "Accessories" on its own returns anything at all.
     const query = [category, context].filter(Boolean).join(" ").slice(0, 80);
 
+    // category=photograph matters more than it sounds. Without it the index
+    // leans heavily on public-domain scans, and a perfume store came back
+    // illustrated with botanical plates and 1920s magazine advertisements —
+    // on-subject, correctly licensed, and unmistakably not product photography.
     const url =
       `${ENDPOINT}?q=${encodeURIComponent(query)}` +
-      `&license_type=commercial&mature=false&page_size=${PAGE_SIZE}`;
+      `&license_type=commercial&mature=false&category=photograph` +
+      `&page_size=${PAGE_SIZE}`;
 
     const results = await this.fetchJson(url, deadline);
     const photos = results

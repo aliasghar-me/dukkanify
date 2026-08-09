@@ -225,3 +225,14 @@ describe("ImageSearchService — no photograph twice on one page", () => {
     expect(photos[1]).toBeNull();
   });
 });
+
+describe("ImageSearchService — photographs, not scans", () => {
+  it("restricts the search to photographs", async () => {
+    // Without this the index leans on public-domain scans: a perfume store came
+    // back illustrated with botanical plates and 1920s magazine advertisements.
+    const spy = stubFetch({ results: [] });
+    await new ImageSearchService().findForProducts([{ category: "Oud" }], "perfume");
+    const url = String((spy.mock.calls as unknown as unknown[][])[0]?.[0]);
+    expect(url).toContain("category=photograph");
+  });
+});
