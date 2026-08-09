@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import {
   DICTIONARIES,
   type Dictionary,
@@ -34,12 +34,17 @@ export function LocaleProvider({
   locale: UiLocale;
   children: React.ReactNode;
 }) {
-  const dict = DICTIONARIES[locale];
-  return (
-    <LocaleContext.Provider value={{ locale, dict, t: (key) => dict[key] }}>
-      {children}
-    </LocaleContext.Provider>
-  );
+  // Memoised so `t` keeps its identity between renders. A fresh `t` on every
+  // render is not merely wasteful: a consumer that correctly lists it in a
+  // `useCallback` dependency array gets a new callback each render, and a
+  // `useEffect` depending on that callback then fetches in an endless loop.
+  // The locale changes about once a session, so this is the natural lifetime.
+  const value = useMemo(() => {
+    const dict = DICTIONARIES[locale];
+    return { locale, dict, t: (key: TranslationKey) => dict[key] };
+  }, [locale]);
+
+  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 
 export function useTranslation(): LocaleValue {
