@@ -1,5 +1,7 @@
 import { toStoreDefinition } from "./mapStore";
-import { API_BASE_URL as API } from "./env";
+// Server component only, so it uses the *server* base URL — inside a
+// container that is the service name, not the public hostname.
+import { SERVER_API_BASE_URL as API } from "./env";
 
 /**
  * Fetches a published store, or null for anything else.
