@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import {
+  PROMPT_MAX_LENGTH,
+  t as resolveText,
   storeCategoryById,
   type GenerationStage,
   type Locale,
   type StoreCategoryId,
 } from "@dukkanify/core";
 import { useStoreBuilder } from "./useStoreBuilder";
+import { promptState } from "./promptLimits";
 import { CategoryChooser } from "./CategoryChooser";
 import { BuilderTopBar } from "./BuilderTopBar";
 import { PreviewFrame } from "./PreviewFrame";
@@ -97,10 +100,23 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
 
   const chosen = category ? storeCategoryById(category) : undefined;
 
+  // Bounds live in `promptLimits`, which the suite can reach — a DOM-free test
+  // environment cannot click this button, so the rule it enforces has to be
+  // testable somewhere that is not this component.
+  const {
+    length: promptLength,
+    tooLong: promptTooLong,
+    overBy: promptOverBy,
+    canGenerate,
+  } = promptState(prompt, busy);
+
   return (
     <div className="flex h-screen flex-col bg-oud">
       <BuilderTopBar
-        storeName={store?.name}
+        // Builder chrome, so it follows the interface language like the
+        // dashboard list does — not the store's own. The preview beneath it
+        // still renders the storefront in the store's language.
+        storeName={store ? resolveText(store.name, locale) : undefined}
         status={saved?.status}
         slug={saved?.slug}
         dirty={builder.dirty}
@@ -170,8 +186,41 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
                 (locale === "ar" ? chosen?.examplesAr[0] : chosen?.examples[0]) ??
                 t("builder.describeStore")
               }
+              aria-invalid={promptTooLong}
+              aria-describedby="store-prompt-count"
               className="border-pistachio/25 bg-sand/10 text-sand placeholder:text-sand/40"
             />
+            {/* Deliberately not a `maxLength`: silently swallowing the tail of a
+                pasted brief loses work the merchant cannot see going. Showing the
+                overage and refusing to send says the same thing and keeps the
+                text, so they choose what to cut. */}
+            <p
+              id="store-prompt-count"
+              className={`text-end font-mono text-xs ${
+                promptTooLong ? "text-rose-300" : "text-sand/45"
+              }`}
+            >
+              {promptLength.toLocaleString(locale)} /{" "}
+              {PROMPT_MAX_LENGTH.toLocaleString(locale)}
+            </p>
+
+            {/* A counter turning red is a hint, not an error. Someone who has
+                pasted a long brief and found Generate dead needs to be told, in
+                a sentence, that the length is the reason and how much has to
+                go — otherwise the disabled button reads as the app being
+                broken. Same treatment as a generation failure below, because to
+                the merchant it is the same class of event: the thing they asked
+                for did not happen and here is why. */}
+            {promptTooLong && (
+              <p
+                role="alert"
+                className="rounded border border-rose-300/40 bg-rose-400/10 p-2 text-sm text-rose-100"
+              >
+                {t("builder.promptTooLong")}{" "}
+                <span className="font-mono">{promptOverBy.toLocaleString(locale)}</span>{" "}
+                {t("builder.promptOverBy")}
+              </p>
+            )}
             {/* Saffron belongs to Generate alone. A selected toggle painted the
                 same colour makes two things compete to be the thing you press. */}
             <div
@@ -201,7 +250,7 @@ export function BuilderClient({ storeId }: { storeId?: string }) {
             </div>
             <Button
               onClick={() => void builder.generate(prompt, category ?? undefined)}
-              disabled={busy || prompt.trim().length < 8}
+              disabled={!canGenerate}
               variant="gold"
               className="w-full"
             >

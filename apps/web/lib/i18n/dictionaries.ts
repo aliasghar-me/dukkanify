@@ -64,6 +64,13 @@ export const en = {
   "builder.unsavedChanges": "Unsaved changes",
   "builder.startOver": "Start over from a new description",
   "builder.prompt": "Prompt",
+  // Split either side of a number because `t` takes a key and returns a string,
+  // with no interpolation. Both languages happen to put the count in the same
+  // position, so two fragments compose correctly in each — a third language
+  // that does not would need `t` to take parameters rather than another
+  // fragment bolted on.
+  "builder.promptTooLong": "Your description is too long. Remove",
+  "builder.promptOverBy": "characters to generate.",
   "builder.generate": "Generate store",
   "builder.generating": "Generating…",
   "builder.orStartFrom": "Or start from",
@@ -279,6 +286,8 @@ export const ar: Dictionary = {
   "builder.unsavedChanges": "تغييرات غير محفوظة",
   "builder.startOver": "ابدأ من وصف جديد",
   "builder.prompt": "الوصف",
+  "builder.promptTooLong": "الوصف أطول من المسموح. احذف",
+  "builder.promptOverBy": "حرفًا لتتمكن من الإنشاء.",
   "builder.generate": "أنشئ المتجر",
   "builder.generating": "جارٍ الإنشاء…",
   "builder.orStartFrom": "أو ابدأ من",
