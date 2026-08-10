@@ -139,6 +139,71 @@ describe("api client — error contract", () => {
     const error = (await getMe().catch((e: unknown) => e)) as ApiError;
     expect(error.isUnauthenticated).toBe(true);
   });
+
+  it("surfaces which field was wrong, not just that something was", async () => {
+    // The bug this exists for: a merchant pasted an 1869-character brief into
+    // the builder, the API answered 400 with
+    //   message: "Validation failed"
+    //   details: [{ message: "Keep your description under 1000 characters" }]
+    // and the client showed the top-level wording. "Validation failed" tells a
+    // user that something is wrong and nothing about what, so the click looked
+    // like it had simply done nothing. The sentence that could have fixed it in
+    // one edit was in the envelope the whole time and was parsed away.
+    stubFetch(
+      respondWith(400, {
+        error: {
+          code: "validation_failed",
+          message: "Validation failed",
+          requestId: "req-9",
+          details: [
+            {
+              code: "too_big",
+              maximum: 1000,
+              message: "Keep your description under 1000 characters",
+              path: ["prompt"],
+            },
+          ],
+        },
+      }) as unknown as typeof fetch,
+    );
+
+    const error = (await listStores().catch((e: unknown) => e)) as ApiError;
+
+    expect(error.status).toBe(400);
+    expect(error.code).toBe("validation_failed");
+    expect(error.message).toMatch(/under 1000 characters/i);
+    expect(error.message).not.toBe("Validation failed");
+    // Still not something to retry unchanged — the same body fails the same way.
+    expect(error.isRetryable).toBe(false);
+  });
+
+  it("keeps the generic wording when a validation error carries no details", async () => {
+    stubFetch(
+      respondWith(400, {
+        error: { code: "validation_failed", message: "Validation failed" },
+      }) as unknown as typeof fetch,
+    );
+
+    const error = (await listStores().catch((e: unknown) => e)) as ApiError;
+    expect(error.message).toBe("Validation failed");
+  });
+
+  it("ignores a details entry that carries no usable sentence", async () => {
+    // `details` is shaped by whatever threw. An entry without a string message
+    // must not blank the error — an empty message is worse than a vague one.
+    stubFetch(
+      respondWith(400, {
+        error: {
+          code: "validation_failed",
+          message: "Validation failed",
+          details: [{ code: "custom", path: ["prompt"] }],
+        },
+      }) as unknown as typeof fetch,
+    );
+
+    const error = (await listStores().catch((e: unknown) => e)) as ApiError;
+    expect(error.message).toBe("Validation failed");
+  });
 });
 
 describe("api client — requests", () => {

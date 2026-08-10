@@ -1,6 +1,7 @@
 import type {
   GenerationEvent,
   GenerationInput,
+  LocalizedText,
   StoreDefinition,
   StoreStatus,
 } from "@dukkanify/core";
@@ -43,7 +44,46 @@ export class ApiError extends Error {
 }
 
 interface ErrorEnvelope {
-  error?: { code?: string; message?: string; requestId?: string };
+  error?: {
+    code?: string;
+    message?: string;
+    requestId?: string;
+    /**
+     * Per-field causes, present on validation failures.
+     *
+     * Deliberately typed loosely: this is an untrusted response body, and the
+     * shape is whatever the thrower produced. `firstDetailMessage` narrows it.
+     */
+    details?: unknown;
+  };
+}
+
+/**
+ * The first per-field sentence in a validation envelope, if there is one.
+ *
+ * The API answers a rejected prompt with `message: "Validation failed"` and the
+ * sentence that would actually fix it — "Keep your description under 1000
+ * characters" — inside `details`. Showing only the top level told a merchant
+ * that something was wrong and nothing about what, which made a click on
+ * Generate look like it had done nothing at all.
+ *
+ * Only the first is taken. A list of field errors is a form's job to render
+ * against its inputs; this is the one line shown when there is nowhere better
+ * to put it, and three stacked sentences in a toast is not better than one.
+ *
+ * These strings are safe to display: they come from the schema's own messages,
+ * which are written for a merchant to read.
+ */
+function firstDetailMessage(envelope: ErrorEnvelope): string | undefined {
+  const details = envelope.error?.details;
+  if (!Array.isArray(details)) return undefined;
+
+  for (const entry of details) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const message = (entry as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim() !== "") return message;
+  }
+  return undefined;
 }
 
 /** Human sentences for the failures a generic message would handle badly. */
@@ -91,7 +131,14 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(
       res.status,
       code,
-      FRIENDLY[code] ?? envelope.error?.message ?? "Something went wrong.",
+      // Order matters. A known code gets our wording, because the server's is
+      // written for a log. Otherwise the per-field sentence wins over the
+      // summary, because "Keep your description under 1000 characters" is
+      // actionable and "Validation failed" is not.
+      FRIENDLY[code] ??
+        firstDetailMessage(envelope) ??
+        envelope.error?.message ??
+        "Something went wrong.",
       envelope.error?.requestId ?? res.headers.get("x-request-id") ?? undefined,
     );
   }
@@ -142,7 +189,11 @@ export function devLogin(): Promise<AuthUser> {
 
 export interface StoreSummary {
   id: string;
-  name: string;
+  /**
+   * Localized. The dashboard resolves it against the *interface* language,
+   * unlike a storefront, which resolves against the store's own.
+   */
+  name: LocalizedText;
   slug: string;
   status: StoreStatus;
   updatedAt: string;
@@ -150,22 +201,22 @@ export interface StoreSummary {
 
 /** What the API returns for a single store: relational rows plus metadata. */
 export interface SavedStore extends StoreSummary {
-  description: string;
+  description: LocalizedText;
   locale: StoreDefinition["locale"];
   direction: StoreDefinition["direction"];
   currency: StoreDefinition["currency"];
   theme: StoreDefinition["theme"];
   products: Array<{
-    name: string;
-    description: string;
+    name: LocalizedText;
+    description: LocalizedText;
     priceMinor: number;
-    category: string;
+    category: LocalizedText;
     imageSeed: string;
     imageUrl?: string | null;
   }>;
   pages: Array<{
     type: StoreDefinition["pages"][number]["type"];
-    title: string;
+    title: LocalizedText;
     slug: string;
     sections: Array<{
       /**
@@ -337,7 +388,14 @@ export async function generateStoreStream(
     throw new ApiError(
       res.status,
       code,
-      FRIENDLY[code] ?? envelope.error?.message ?? "Something went wrong.",
+      // Order matters. A known code gets our wording, because the server's is
+      // written for a log. Otherwise the per-field sentence wins over the
+      // summary, because "Keep your description under 1000 characters" is
+      // actionable and "Validation failed" is not.
+      FRIENDLY[code] ??
+        firstDetailMessage(envelope) ??
+        envelope.error?.message ??
+        "Something went wrong.",
       envelope.error?.requestId ?? res.headers.get("x-request-id") ?? undefined,
     );
   }
