@@ -446,6 +446,84 @@ describe("AiGenerationService — dead category links", () => {
     expect(provider.calls).toHaveLength(1);
   });
 
+  it("still heals when the categories are bilingual", async () => {
+    // Regression. The healer matched raw strings, so the moment categories
+    // became {en, ar} pairs nothing matched, `sold` was empty, and it degraded
+    // to a silent no-op — sending every dead-category generation into the
+    // repair pass it exists to avoid.
+    const store = validStore() as unknown as Record<string, unknown>;
+    const shelved = [
+      { en: "Perfume", ar: "عطور" },
+      { en: "Oud", ar: "عود" },
+      { en: "Bukhoor", ar: "بخور" },
+    ];
+    store.products = (store.products as Array<Record<string, unknown>>).map((p, i) => ({
+      ...p,
+      category: shelved[i % shelved.length],
+    }));
+    const pages = store.pages as Array<Record<string, unknown>>;
+    const home = pages[0]!;
+    home.sections = [
+      (home.sections as unknown[])[0],
+      {
+        type: "categories",
+        title: { en: "Our Collections", ar: "مجموعاتنا" },
+        // The fourth is sold by nobody, in either language.
+        categories: [...shelved, { en: "Gifts", ar: "هدايا" }],
+      },
+      ...(home.sections as unknown[]).slice(1),
+    ];
+
+    const provider = scriptedProvider(JSON.stringify(store));
+    const { service } = makeService(provider);
+
+    const result = await service.generate({ prompt: "Create a perfume store." });
+
+    const section = result.pages[0]!.sections.find((s) => s.type === "categories");
+    expect(section?.type === "categories" && section.categories).toHaveLength(3);
+    expect(provider.calls).toHaveLength(1);
+  });
+
+  it("drops a category that is sold in English but dead in Arabic", async () => {
+    // The asymmetric case the contract also enforces: a shopper reading Arabic
+    // would click a shelf that has nothing on it, while the English storefront
+    // looks perfect.
+    const store = validStore() as unknown as Record<string, unknown>;
+    const shelved = [
+      { en: "Perfume", ar: "عطور" },
+      { en: "Oud", ar: "عود" },
+      { en: "Bukhoor", ar: "بخور" },
+    ];
+    store.products = (store.products as Array<Record<string, unknown>>).map((p, i) => ({
+      ...p,
+      category: shelved[i % shelved.length],
+    }));
+    const pages = store.pages as Array<Record<string, unknown>>;
+    const home = pages[0]!;
+    home.sections = [
+      (home.sections as unknown[])[0],
+      {
+        type: "categories",
+        title: { en: "Our Collections", ar: "مجموعاتنا" },
+        categories: [
+          ...shelved,
+          // English matches a product; the Arabic half does not.
+          { en: "Perfume", ar: "عطور فاخرة" },
+        ],
+      },
+      ...(home.sections as unknown[]).slice(1),
+    ];
+
+    const provider = scriptedProvider(JSON.stringify(store));
+    const { service } = makeService(provider);
+
+    const result = await service.generate({ prompt: "Create a perfume store." });
+
+    const section = result.pages[0]!.sections.find((s) => s.type === "categories");
+    expect(section?.type === "categories" && section.categories).toHaveLength(3);
+    expect(provider.calls).toHaveLength(1);
+  });
+
   it("leaves a section alone when dropping would take it below the minimum", async () => {
     // Three categories is the floor. Healing into an invalid store would trade
     // a dead link for a rejected one, so the validator handles this instead.

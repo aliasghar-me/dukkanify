@@ -11,6 +11,8 @@ import {
   CULTURAL_CATEGORIES,
   LOCALES,
   CURRENCIES,
+  AA_BODY_CONTRAST,
+  AA_LARGE_CONTRAST,
 } from "@dukkanify/core";
 import { zodToJsonSchema } from "./zod-to-json-schema";
 
@@ -161,6 +163,16 @@ export class PromptService {
       "   light background or the reverse, never two light tones together.",
       "   accent must also stand out against background; it draws the category",
       "   pills. primary fills buttons, so it may be a rich brand colour.",
+      // The thresholds are stated as numbers because the qualitative version
+      // alone was not enough: two of three real stores failed anyway, one of
+      // them a peach accent at 2.2:1 that reads as a perfectly sensible choice.
+      // The palette is corrected arithmetically before validation either way,
+      // so this is about the model landing it first rather than having its
+      // colours nudged — a store the model chose is better than one repaired.
+      `   Concretely: foreground needs a WCAG contrast ratio of at least ${AA_BODY_CONTRAST}:1`,
+      `   against background, and accent at least ${AA_LARGE_CONTRAST}:1. Roughly, a very`,
+      "   light background wants a near-black foreground, and a dark background",
+      "   wants a near-white one. A mid-tone accent on white almost never passes.",
       // Ten stores across ten trades came back with two heading fonts between
       // them and near-identical radii: the model treats typography as a
       // formality unless the mood is named. Palette already varied, so this

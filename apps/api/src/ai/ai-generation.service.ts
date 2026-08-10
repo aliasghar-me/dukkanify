@@ -2,13 +2,18 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   supportsArabic,
   parseStoreDefinition,
+  correctPalette,
   defaultCulturalContext,
   directionForLocale,
+  isHexColor,
+  LANGUAGES,
+  LocalizedTextSchema,
   pick,
   slugify,
   storeCategoryById,
   SectionSchema,
   type GenerationInput,
+  type Language,
   type StoreDefinition,
   type GenerationEvent,
   type SectionDef,
@@ -231,7 +236,10 @@ export class AiGenerationService {
   ): { ok: true; store: StoreDefinition } | { ok: false; issues: string } {
     const json = this.extractJson(raw);
     if (json === null) return { ok: false, issues: "no JSON object found in output" };
-    const result = parseStoreDefinition(dropUnsoldCategories(json));
+    // Both healers run before validation, and for the same reason: they fix
+    // classes of defect that arithmetic can settle exactly, so the one repair
+    // pass stays available for the things only the model can fix.
+    const result = parseStoreDefinition(correctThemePalette(dropUnsoldCategories(json)));
     if (result.ok) return { ok: true, store: result.store };
     const issues = result.issues
       .map((i) => `${i.path.join(".") || "<root>"}: ${i.message}`)
@@ -396,16 +404,39 @@ function tradeHint(category: GenerationInput["category"]): string {
 /** Mirrors the floor in CategoriesSection; healing below it is not healing. */
 const MIN_CATEGORIES = 3;
 
+/**
+ * A category is only "sold" if it matches a product in EVERY language.
+ *
+ * This used to compare raw strings, which silently stopped working the moment
+ * categories became bilingual: `product.category` was an object, nothing matched,
+ * and the healer degraded to a no-op that pushed every dead-category generation
+ * into the repair pass. Matching per language also mirrors the contract's own
+ * rule — a category live in English and dead in Arabic is still a dead link, to
+ * the shopper who reads Arabic.
+ */
+function isSoldInEveryLanguage(
+  category: unknown,
+  sold: Record<Language, Set<string>>,
+): boolean {
+  const parsed = LocalizedTextSchema.safeParse(category);
+  if (!parsed.success) return false;
+  return LANGUAGES.every((language) => sold[language].has(pick(parsed.data, language)));
+}
+
 function dropUnsoldCategories(json: unknown): unknown {
   if (typeof json !== "object" || json === null) return json;
   const store = json as Record<string, unknown>;
   if (!Array.isArray(store.products) || !Array.isArray(store.pages)) return json;
 
-  const sold = new Set(
-    store.products
-      .map((p) => (p as Record<string, unknown>)?.category)
-      .filter((c): c is string => typeof c === "string"),
-  );
+  const categories = store.products
+    .map((p) => (p as Record<string, unknown>)?.category)
+    .map((c) => LocalizedTextSchema.safeParse(c))
+    .flatMap((parsed) => (parsed.success ? [parsed.data] : []));
+
+  const sold = {
+    en: new Set(categories.map((c) => pick(c, "en"))),
+    ar: new Set(categories.map((c) => pick(c, "ar"))),
+  } satisfies Record<Language, Set<string>>;
 
   const pages = store.pages.map((page) => {
     const p = page as Record<string, unknown>;
@@ -415,7 +446,7 @@ function dropUnsoldCategories(json: unknown): unknown {
       const s = section as Record<string, unknown>;
       if (s?.type !== "categories" || !Array.isArray(s.categories)) return section;
 
-      const kept = s.categories.filter((c) => typeof c === "string" && sold.has(c));
+      const kept = s.categories.filter((c) => isSoldInEveryLanguage(c, sold));
       if (kept.length === s.categories.length || kept.length < MIN_CATEGORIES)
         return section;
       return { ...s, categories: kept };
@@ -425,4 +456,61 @@ function dropUnsoldCategories(json: unknown): unknown {
   });
 
   return { ...store, pages };
+}
+
+/**
+ * Nudges a generated palette to the contrast the contract demands.
+ *
+ * Runs before validation because after it is too late: a failing palette costs
+ * the single repair pass, and a second miss throws the whole generation away —
+ * a merchant losing their store because an accent was 2.2:1 instead of 3:1.
+ * Two of three real production stores failed that check, so this is the common
+ * path, not an edge case.
+ *
+ * The shape guard is deliberately strict: anything that is not three readable
+ * hex strings is passed through untouched, so a malformed theme still reaches
+ * the validator and is reported properly rather than being half-repaired here.
+ * This is not the place that decides what a valid store looks like.
+ */
+function correctThemePalette(json: unknown): unknown {
+  if (typeof json !== "object" || json === null) return json;
+  const store = json as Record<string, unknown>;
+
+  const theme = store.theme;
+  if (typeof theme !== "object" || theme === null) return json;
+  const themeRecord = theme as Record<string, unknown>;
+
+  const palette = themeRecord.palette;
+  if (typeof palette !== "object" || palette === null) return json;
+  const p = palette as Record<string, unknown>;
+
+  if (!isHexColor(p.background) || !isHexColor(p.foreground) || !isHexColor(p.accent)) {
+    return json;
+  }
+
+  const corrected = correctPalette({
+    // primary and secondary are passed through by `correctPalette`, but it
+    // needs the whole shape; anything unreadable here is irrelevant to it.
+    primary: isHexColor(p.primary) ? p.primary : p.background,
+    secondary: isHexColor(p.secondary) ? p.secondary : p.background,
+    background: p.background,
+    foreground: p.foreground,
+    accent: p.accent,
+  });
+
+  if (corrected.foreground === p.foreground && corrected.accent === p.accent) {
+    return json;
+  }
+
+  return {
+    ...store,
+    theme: {
+      ...themeRecord,
+      palette: {
+        ...p,
+        foreground: corrected.foreground,
+        accent: corrected.accent,
+      },
+    },
+  };
 }
