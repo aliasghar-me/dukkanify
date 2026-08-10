@@ -1,4 +1,11 @@
-import type { SectionDef, StoreDefinition } from "@dukkanify/core";
+import {
+  t as resolveText,
+  withLanguage,
+  type Language,
+  type LocalizedText,
+  type SectionDef,
+  type StoreDefinition,
+} from "@dukkanify/core";
 
 /**
  * Propagates a store rename into the copy that mentions the old name.
@@ -31,12 +38,29 @@ function matcher(name: string): RegExp {
   return new RegExp(`\\b${escaped}\\b`, "gi");
 }
 
-function replaceIn(value: string, pattern: RegExp, to: string): string {
-  return value.replace(pattern, to);
+/**
+ * Both helpers work on ONE language of a bilingual field.
+ *
+ * A rename is inherently per-language: the English name occurs in the English
+ * copy and the Arabic name in the Arabic copy, and searching a language pair
+ * for either would match nothing. Renaming English therefore leaves the Arabic
+ * half exactly as it was — which is correct, not a gap. The merchant renames the
+ * other language by switching the editor's toggle and doing it again, and the
+ * count reflects only what is actually about to change.
+ */
+function replaceIn(
+  value: LocalizedText,
+  pattern: RegExp,
+  to: string,
+  language: Language,
+): LocalizedText {
+  const current = resolveText(value, language);
+  const next = current.replace(pattern, to);
+  return next === current ? value : withLanguage(value, language, next);
 }
 
-function countIn(value: string, pattern: RegExp): number {
-  return value.match(pattern)?.length ?? 0;
+function countIn(value: LocalizedText, pattern: RegExp, language: Language): number {
+  return resolveText(value, language).match(pattern)?.length ?? 0;
 }
 
 /** The prose fields of a section — everything a human reads as copy. */
@@ -72,6 +96,7 @@ export function renameThroughout(
   store: StoreDefinition,
   from: string,
   to: string,
+  language: Language,
 ): Result {
   const trimmed = from.trim();
   if (trimmed.length === 0) return { store, count: 0 };
@@ -80,11 +105,13 @@ export function renameThroughout(
   let count = 0;
 
   const products = store.products.map((product) => {
-    count += countIn(product.name, pattern) + countIn(product.description, pattern);
+    count +=
+      countIn(product.name, pattern, language) +
+      countIn(product.description, pattern, language);
     return {
       ...product,
-      name: replaceIn(product.name, pattern, to),
-      description: replaceIn(product.description, pattern, to),
+      name: replaceIn(product.name, pattern, to, language),
+      description: replaceIn(product.description, pattern, to, language),
     };
   });
 
@@ -92,27 +119,29 @@ export function renameThroughout(
     ...page,
     // Page titles are navigation labels ("About Noor"), so they count as copy.
     title: (() => {
-      count += countIn(page.title, pattern);
-      return replaceIn(page.title, pattern, to);
+      count += countIn(page.title, pattern, language);
+      return replaceIn(page.title, pattern, to, language);
     })(),
     sections: page.sections.map((section) => {
       const next = { ...section } as Record<string, unknown>;
 
       for (const field of proseFields(section)) {
-        const value = next[field];
-        if (typeof value === "string") {
-          count += countIn(value, pattern);
-          next[field] = replaceIn(value, pattern, to);
+        const value = next[field] as LocalizedText | undefined;
+        if (value !== undefined) {
+          count += countIn(value, pattern, language);
+          next[field] = replaceIn(value, pattern, to, language);
         }
       }
 
       if (section.type === "testimonials") {
         next.items = section.items.map((item) => {
-          count += countIn(item.quote, pattern) + countIn(item.author, pattern);
+          count +=
+            countIn(item.quote, pattern, language) +
+            countIn(item.author, pattern, language);
           return {
             ...item,
-            quote: replaceIn(item.quote, pattern, to),
-            author: replaceIn(item.author, pattern, to),
+            quote: replaceIn(item.quote, pattern, to, language),
+            author: replaceIn(item.author, pattern, to, language),
           };
         });
       }
@@ -121,14 +150,14 @@ export function renameThroughout(
     }),
   }));
 
-  count += countIn(store.description, pattern);
+  count += countIn(store.description, pattern, language);
 
   if (count === 0) return { store, count: 0 };
 
   return {
     store: {
       ...store,
-      description: replaceIn(store.description, pattern, to),
+      description: replaceIn(store.description, pattern, to, language),
       products,
       pages,
     },
@@ -140,6 +169,10 @@ export function renameThroughout(
  * How many occurrences a rename would change, without performing it.
  * Replacing a name with itself is a no-op, so the count comes for free.
  */
-export function countOccurrences(store: StoreDefinition, name: string): number {
-  return renameThroughout(store, name, name).count;
+export function countOccurrences(
+  store: StoreDefinition,
+  name: string,
+  language: Language,
+): number {
+  return renameThroughout(store, name, name, language).count;
 }

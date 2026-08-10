@@ -6,6 +6,7 @@ import { ApiError, getMe, listStores, type AuthUser, type StoreSummary } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AppShell } from "@/components/shell/AppShell";
+import { t as resolveText, type LocalizedText } from "@dukkanify/core";
 import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
@@ -21,7 +22,15 @@ import { useTranslation } from "@/components/i18n/LocaleProvider";
  * a URL — there is no id in it to edit.
  */
 export default function StoresPage() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+
+  // A store's name is bilingual; this list is dashboard chrome, so it resolves
+  // against the *interface* language rather than the store's own. That is the
+  // one place the two rules differ: a storefront always speaks its own language,
+  // but a merchant scanning their own list should read it in theirs. `t` falls
+  // back to whichever language exists, so a single-language store still shows
+  // its name rather than a blank row.
+  const storeName = (value: LocalizedText) => resolveText(value, locale);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [stores, setStores] = useState<StoreSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -116,7 +125,7 @@ export default function StoresPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2.5">
                     <h2 className="truncate font-display text-base text-oud">
-                      {store.name}
+                      {storeName(store.name)}
                     </h2>
                     <Badge className="shrink-0">
                       {store.status === "published"

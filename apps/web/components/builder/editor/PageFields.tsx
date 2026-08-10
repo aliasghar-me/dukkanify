@@ -1,8 +1,14 @@
 "use client";
 
-import type { PageDef, SectionDef, StoreDefinition } from "@dukkanify/core";
+import {
+  t as resolveText,
+  type Language,
+  type PageDef,
+  type SectionDef,
+  type StoreDefinition,
+} from "@dukkanify/core";
 import { Button } from "@/components/ui/button";
-import { Field, Group } from "./controls";
+import { Group, LocalizedField } from "./controls";
 import { SectionFields } from "./SectionFields";
 import { useTranslation } from "@/components/i18n/LocaleProvider";
 
@@ -25,11 +31,14 @@ export function PageFields({
   page,
   onChange,
   regeneration,
+  language,
 }: {
   store: StoreDefinition;
   page: PageDef;
   onChange: (next: StoreDefinition, coalesceKey?: string) => void;
   regeneration?: SectionRegeneration;
+  /** Which half of the bilingual copy these fields edit. */
+  language: Language;
 }) {
   const { t } = useTranslation();
   /** Replaces one section on one page, leaving every other page untouched. */
@@ -53,10 +62,11 @@ export function PageFields({
   }
 
   return (
-    <Group label={`Page — ${page.title}`} defaultOpen>
-      <Field
+    <Group label={`Page — ${resolveText(page.title, language)}`} defaultOpen>
+      <LocalizedField
         label={t("editor.pageTitle")}
         value={page.title}
+        language={language}
         onChange={(title) =>
           onChange(
             {
@@ -91,6 +101,7 @@ export function PageFields({
             )}
           </div>
           <SectionFields
+            language={language}
             section={section}
             onChange={(patch, field) => updateSection(i, patch, field)}
           />

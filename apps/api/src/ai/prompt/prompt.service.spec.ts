@@ -211,17 +211,43 @@ describe("PromptService — theme must follow the business", () => {
   });
 });
 
-describe("PromptService — an Arabic store must be Arabic throughout", () => {
+describe("PromptService — every store must be bilingual", () => {
   const arabic = prompts.buildSystemPrompt(defaultCulturalContext({ locale: "ar-AE" }), {
     market: "pinned",
   });
 
-  it("names the category field among the text that must be translated", () => {
-    // The bug: everything came back Arabic except the categories, because the
-    // curated vocabulary is listed in English and the model copied the strings
-    // rather than the concepts.
-    expect(arabic).toContain("AND the category names");
-    expect(arabic).toContain("must not meet one English word");
+  it("names the category field among the text that must carry both languages", () => {
+    // The original bug: everything came back Arabic except the categories,
+    // because the curated vocabulary is listed in English and the model copied
+    // the strings rather than the concepts. Categories are now a localized
+    // field like any other, so the fix is the pair rather than a translation
+    // instruction — but the field still has to be named explicitly, which is
+    // what this guards.
+    expect(arabic).toContain("product name, description and category");
+    expect(arabic).toContain('{"en": "Oud", "ar": "العود"}');
+  });
+
+  it("demands a pair rather than a bare string, in both market modes", () => {
+    const inferred = prompts.buildSystemPrompt(defaultCulturalContext(), {
+      market: "inferred",
+    });
+    for (const system of [arabic, inferred]) {
+      expect(system).toContain("Never a bare string");
+      expect(system).toContain("every localized field");
+    }
+  });
+
+  it("keeps email, phone and slug out of the localized set", () => {
+    // These are the same characters in every language. Localizing them invites
+    // a second, different inbox — a store with two contact addresses is worse
+    // than one with an untranslated label.
+    expect(arabic).toContain("NOT localized");
+    expect(arabic).toContain("email");
+    expect(arabic).toContain("phone");
+  });
+
+  it("requires the dead-category rule to hold in both languages", () => {
+    expect(arabic).toContain("IN BOTH LANGUAGES");
   });
 
   it("says the vocabulary list itself is a reference, not copy", () => {

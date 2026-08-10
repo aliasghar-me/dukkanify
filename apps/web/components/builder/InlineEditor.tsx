@@ -1,6 +1,13 @@
 "use client";
 
-import type { StoreDefinition } from "@dukkanify/core";
+import { useState } from "react";
+import {
+  LANGUAGES,
+  languageOf,
+  type Language,
+  type StoreDefinition,
+} from "@dukkanify/core";
+import { useTranslation } from "@/components/i18n/LocaleProvider";
 import { StoreFields } from "./editor/StoreFields";
 import { ThemeFields } from "./editor/ThemeFields";
 import { PageFields, type SectionRegeneration } from "./editor/PageFields";
@@ -38,10 +45,48 @@ export function InlineEditor({
   regeneration?: SectionRegeneration;
 }) {
   const page = resolvePage(store, pageSlug);
+  const { t } = useTranslation();
+  // Which language the text fields edit. Defaults to the store's own, because
+  // that is the copy the merchant just generated and is looking at; the toggle
+  // is how the other half is reached. It is editor state, not store state — a
+  // store has both languages regardless of which one is on screen.
+  const [language, setLanguage] = useState<Language>(languageOf(store.locale));
 
   return (
     <div className="space-y-3">
-      <StoreFields store={store} onChange={onChange} />
+      {/* Above the fields rather than inside a group: it changes what every
+          field below it means, so it cannot sit in one of them. */}
+      <div
+        className="flex items-center gap-2 rounded-md bg-ink/40 p-3"
+        role="radiogroup"
+        aria-label={t("builder.storeLanguage")}
+      >
+        <span className="text-xs uppercase tracking-widest text-pistachio/80">
+          {t("builder.storeLanguage")}
+        </span>
+        <div className="ms-auto flex gap-1">
+          {LANGUAGES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={language === option}
+              onClick={() => setLanguage(option)}
+              className={`rounded px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                language === option
+                  ? "bg-pistachio/20 font-medium text-sand"
+                  : "text-sand/60 hover:bg-sand/10 hover:text-sand"
+              }`}
+            >
+              {/* A language names itself; "Arabic" in English helps only the
+                  people who do not need this control. */}
+              {option === "ar" ? "العربية" : "English"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <StoreFields store={store} onChange={onChange} language={language} />
       <ThemeFields store={store} onChange={onChange} />
       {page && (
         <PageFields
@@ -49,9 +94,10 @@ export function InlineEditor({
           page={page}
           onChange={onChange}
           regeneration={regeneration}
+          language={language}
         />
       )}
-      <ProductFields store={store} onChange={onChange} />
+      <ProductFields store={store} onChange={onChange} language={language} />
     </div>
   );
 }

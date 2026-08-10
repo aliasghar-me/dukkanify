@@ -4,6 +4,7 @@ import {
   parseStoreDefinition,
   defaultCulturalContext,
   directionForLocale,
+  pick,
   slugify,
   storeCategoryById,
   SectionSchema,
@@ -322,7 +323,11 @@ export class AiGenerationService {
       // cannot know a URL that resolves to a picture of the thing, so it is not
       // asked to guess: the field is cleared here and owned by image search.
       products: store.products.map(({ imageUrl: _invented, ...product }) => product),
-      slug: slugify(store.slug || store.name),
+      // Derived from the English name when the model supplied no slug of its
+      // own. `slugify` keeps `[a-z0-9-]`, so an Arabic name reduces to the
+      // empty string and every Arabic store would contend for the same
+      // fallback slug — the English half is the only half a URL can carry.
+      slug: slugify(store.slug || pick(store.name, "en")),
       locale,
       currency: input.currency ?? store.currency,
       direction,

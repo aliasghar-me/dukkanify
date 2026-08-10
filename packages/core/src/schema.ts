@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { CURRENCIES, LOCALES, DIRECTIONS, directionForLocale } from "./cultural";
+import { AA_BODY_CONTRAST, AA_LARGE_CONTRAST, contrastRatio } from "./contrast";
+import { LANGUAGES, localized, pick } from "./localized";
 import { STORE_CATEGORY_IDS } from "./store-categories";
 
 /**
@@ -77,11 +79,17 @@ export const ThemeSchema = z.object({
 export type Theme = z.infer<typeof ThemeSchema>;
 
 export const ProductSchema = z.object({
-  name: z.string().min(1).max(80),
-  description: z.string().min(1).max(400),
+  name: localized(z.string().min(1).max(80)),
+  description: localized(z.string().min(1).max(400)),
   // minor units (fils). Positive integer, capped to a sane range.
   priceMinor: z.number().int().positive().max(100_000_00),
-  category: z.string().min(1).max(40),
+  /**
+   * Localized like the rest of the copy, but it is also the key the categories
+   * section is checked against and the shelf a shopper filters by. That makes
+   * the two languages of a category load-bearing rather than decorative: they
+   * are matched language by language in `superRefine` below.
+   */
+  category: localized(z.string().min(1).max(40)),
   /**
    * Deterministic key for choosing a fallback photograph or gradient. Always
    * present, because something must render when there is no URL.
@@ -112,47 +120,56 @@ export type ProductDef = z.infer<typeof ProductSchema>;
 
 const HeroSection = z.object({
   type: z.literal("hero"),
-  headline: z.string().min(1).max(120),
-  subheadline: z.string().min(1).max(240),
-  ctaLabel: z.string().min(1).max(40),
+  headline: localized(z.string().min(1).max(120)),
+  subheadline: localized(z.string().min(1).max(240)),
+  ctaLabel: localized(z.string().min(1).max(40)),
 });
 
 const CategoriesSection = z.object({
   type: z.literal("categories"),
-  title: z.string().min(1).max(80),
+  title: localized(z.string().min(1).max(80)),
   // Three is the floor. Two was enough to prove the section worked, but a
   // storefront that offers a shopper two shelves has not really been
   // merchandised, and the brief asks for three with four to eight typical.
-  categories: z.array(z.string().min(1).max(40)).min(3).max(24),
+  categories: z
+    .array(localized(z.string().min(1).max(40)))
+    .min(3)
+    .max(24),
 });
 
 const ProductsSection = z.object({
   type: z.literal("products"),
-  title: z.string().min(1).max(80),
+  title: localized(z.string().min(1).max(80)),
 });
 
 const RichTextSection = z.object({
   type: z.literal("richText"),
-  title: z.string().min(1).max(80),
-  body: z.string().min(1).max(2000),
+  title: localized(z.string().min(1).max(80)),
+  body: localized(z.string().min(1).max(2000)),
 });
 
 const ContactSection = z.object({
   type: z.literal("contact"),
-  title: z.string().min(1).max(80),
+  title: localized(z.string().min(1).max(80)),
+  // Deliberately not localized. An address is prose and gets a pair; an email
+  // and a phone number are the same characters in every language, and giving
+  // them one would invite the model to invent a second, different inbox.
   email: z.string().email(),
   phone: z.string().min(3).max(30),
-  address: z.string().min(1).max(200),
+  address: localized(z.string().min(1).max(200)),
 });
 
 const TestimonialsSection = z.object({
   type: z.literal("testimonials"),
-  title: z.string().min(1).max(80),
+  title: localized(z.string().min(1).max(80)),
   items: z
     .array(
       z.object({
-        author: z.string().min(1).max(60),
-        quote: z.string().min(1).max(300),
+        // A person's name is localized too: transliteration is exactly the
+        // case this is for — "Fatima Al-Mansouri" and "فاطمة المنصوري" are one
+        // customer, and an Arabic storefront should print the Arabic form.
+        author: localized(z.string().min(1).max(60)),
+        quote: localized(z.string().min(1).max(300)),
       }),
     )
     .min(1)
@@ -172,7 +189,9 @@ export type SectionType = SectionDef["type"];
 
 export const PageSchema = z.object({
   type: z.enum(["home", "about", "contact"]),
-  title: z.string().min(1).max(80),
+  title: localized(z.string().min(1).max(80)),
+  // The slug stays a single value on purpose: it is a URL, one page has one
+  // address, and a bilingual slug would fork every published link.
   slug: slug,
   sections: z.array(SectionSchema).min(1).max(8),
 });
@@ -182,9 +201,15 @@ export type PageDef = z.infer<typeof PageSchema>;
 
 export const StoreDefinitionSchema = z
   .object({
-    name: z.string().min(1).max(60),
+    name: localized(z.string().min(1).max(60)),
     slug: slug,
-    description: z.string().min(1).max(280),
+    description: localized(z.string().min(1).max(280)),
+    /**
+     * The language the store was *authored* in — its primary market, and the
+     * one a storefront renders in by default. It is no longer the only language
+     * the store holds: localized fields carry both, and `locale` picks which
+     * one a shopper meets first.
+     */
     locale: z.enum(LOCALES),
     direction: z.enum(DIRECTIONS),
     currency: z.enum(CURRENCIES),
@@ -238,24 +263,66 @@ export const StoreDefinitionSchema = z
         });
       }
     }
+    // Business rule: the palette has to be readable.
+    //
+    // A generated store shipped with background #EFEDED and foreground
+    // #FFFFFF — 1.1:1. Every product name and heading rendered white on
+    // near-white, and it satisfied every other rule in this file. Colour is the
+    // one part of a theme with no natural floor: five hex values can each look
+    // plausible and be mutually illegible, and the renderer cannot recover
+    // because it is doing exactly what the data says.
+    //
+    // Only `foreground` and `accent` are checked. `primary` is predominantly a
+    // fill — buttons carry contrasting text on top of it — and the canonical
+    // Emirati gold scores 2.41:1 on white, so holding it to a text threshold
+    // would reject the brand's own palette to fix a problem it does not have.
+    const palette = store.theme.palette;
+    for (const [role, minimum] of [
+      ["foreground", AA_BODY_CONTRAST],
+      ["accent", AA_LARGE_CONTRAST],
+    ] as const) {
+      const ratio = contrastRatio(palette[role], palette.background);
+      if (ratio < minimum) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["theme", "palette", role],
+          message:
+            `${role} ${palette[role]} on background ${palette.background} has a ` +
+            `contrast ratio of ${ratio.toFixed(2)}:1, below the ${minimum}:1 ` +
+            "minimum — the text would be unreadable",
+        });
+      }
+    }
     // Business rule: a categories section may not advertise a category that
     // nothing is filed under. The prompt asks for this and a real generation
     // broke it anyway — a jewellery store listed "Gifts" with no gift in the
     // catalogue, which is a nav link to an empty shelf. Stating it here means
     // the repair pass fixes it instead of the shopper finding it.
-    const sold = new Set(store.products.map((p) => p.category));
-    for (const page of store.pages) {
-      for (const section of page.sections) {
-        if (section.type !== "categories") continue;
-        const dead = section.categories.filter((c) => !sold.has(c));
-        if (dead.length > 0) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["pages"],
-            message:
-              `categories section lists ${dead.map((d) => `"${d}"`).join(", ")}, ` +
-              "which no product belongs to — every listed category must be sold",
-          });
+    //
+    // Checked once per language rather than once per store. A category whose
+    // English matches a product but whose Arabic does not is a dead link on the
+    // Arabic storefront and a live one on the English — the shopper who finds
+    // the empty shelf is the Arabic-speaking one, and a store-wide check would
+    // never see it. Legacy single-language stores are unaffected: `pick` returns
+    // the same string for both languages, so the two passes agree.
+    for (const language of LANGUAGES) {
+      const sold = new Set(store.products.map((p) => pick(p.category, language)));
+      for (const page of store.pages) {
+        for (const section of page.sections) {
+          if (section.type !== "categories") continue;
+          const dead = section.categories
+            .map((c) => pick(c, language))
+            .filter((c) => !sold.has(c));
+          if (dead.length > 0) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["pages"],
+              message:
+                `categories section lists ${dead.map((d) => `"${d}"`).join(", ")} ` +
+                `in ${language}, which no product belongs to — every listed ` +
+                "category must be sold, in both languages",
+            });
+          }
         }
       }
     }
@@ -272,6 +339,37 @@ export const STORE_STATUSES = ["draft", "published"] as const;
 export type StoreStatus = (typeof STORE_STATUSES)[number];
 
 /** Input a merchant provides to the generator. */
+/**
+ * Normalises a client's "nothing chosen" sentinel to actually nothing.
+ *
+ * A browser running a cached bundle from an earlier deploy sent
+ * `locale: "auto"` — its own marker for "let the model decide" — and got a 400
+ * it had no way to interpret, because nothing tells a user their JavaScript is
+ * stale. These fields are already optional and absent already means infer, so
+ * the sentinels are made to mean the same thing.
+ *
+ * Deliberately narrow: only `""`, whitespace and the literal `"auto"` are
+ * absorbed. A wrong value like "en-XX" is a real attempt at a market and still
+ * fails loudly — tolerance here is for a known sentinel, not for typos.
+ */
+const unsetSentinel = z.preprocess((value) => {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  return trimmed === "" || trimmed === "auto" ? undefined : trimmed;
+}, z.unknown());
+
+/**
+ * Length bounds on a generation prompt, exported because the browser has to
+ * enforce the same numbers.
+ *
+ * They were inline literals, and the builder's textarea consequently guarded
+ * only the lower one: a 2,000-character brief typed cleanly, enabled Generate,
+ * and was refused by the API after the round trip. A bound the client cannot
+ * read is a bound the client will contradict.
+ */
+export const PROMPT_MIN_LENGTH = 8;
+export const PROMPT_MAX_LENGTH = 1000;
+
 export const GenerationInputSchema = z.object({
   // Trimmed *before* the length check, so "        " is rejected as empty
   // rather than passing an 8-character minimum on whitespace alone. The upper
@@ -283,8 +381,14 @@ export const GenerationInputSchema = z.object({
     .pipe(
       z
         .string()
-        .min(8, "Describe your store in at least 8 characters")
-        .max(1000, "Keep your description under 1000 characters"),
+        .min(
+          PROMPT_MIN_LENGTH,
+          `Describe your store in at least ${PROMPT_MIN_LENGTH} characters`,
+        )
+        .max(
+          PROMPT_MAX_LENGTH,
+          `Keep your description under ${PROMPT_MAX_LENGTH} characters`,
+        ),
     ),
   /**
    * The Dukkanify platform category the merchant chose, if any.
@@ -293,7 +397,7 @@ export const GenerationInputSchema = z.object({
    * a *domain constraint* handed to the model, never a template key: the ten
    * ids are closed, the catalogue inside the resulting store is not.
    */
-  category: z.enum(STORE_CATEGORY_IDS).optional(),
+  category: unsetSentinel.pipe(z.enum(STORE_CATEGORY_IDS).optional()),
   /**
    * Market pins — both optional, and absent by default.
    *
@@ -307,8 +411,8 @@ export const GenerationInputSchema = z.object({
    * choice wins over anything the model returns — that is the whole reason to
    * keep the fields rather than always inferring.
    */
-  locale: z.enum(LOCALES).optional(),
-  currency: z.enum(CURRENCIES).optional(),
+  locale: unsetSentinel.pipe(z.enum(LOCALES).optional()),
+  currency: unsetSentinel.pipe(z.enum(CURRENCIES).optional()),
 });
 export type GenerationInput = z.infer<typeof GenerationInputSchema>;
 

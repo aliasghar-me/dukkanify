@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { StoreDefinition } from "@dukkanify/core";
+import { t as resolveText, type Language, type StoreDefinition } from "@dukkanify/core";
 import { Button } from "@/components/ui/button";
-import { Field, Group } from "./controls";
+import { Group, LocalizedField } from "./controls";
 import { countOccurrences, renameThroughout } from "../renameStore";
 import { useTranslation } from "@/components/i18n/LocaleProvider";
 
@@ -19,22 +19,31 @@ import { useTranslation } from "@/components/i18n/LocaleProvider";
 export function StoreFields({
   store,
   onChange,
+  language,
 }: {
   store: StoreDefinition;
   onChange: (next: StoreDefinition, coalesceKey?: string) => void;
+  /** Which half of the bilingual copy the text fields edit. */
+  language: Language;
 }) {
   const { t } = useTranslation();
-  /** The name as it was when the field was last focused. */
-  const [nameBefore, setNameBefore] = useState(store.name);
+  // Rename propagation works on resolved strings, one language at a time: the
+  // English name occurs in English product copy and the Arabic name in Arabic
+  // copy, so searching for a language pair would match nothing. Tracked per
+  // language for the same reason — switching the toggle must not make the
+  // previous language's half-finished rename look stale.
+  const currentName = resolveText(store.name, language);
+  const [nameBefore, setNameBefore] = useState(currentName);
   const staleMentions =
-    nameBefore !== store.name ? countOccurrences(store, nameBefore) : 0;
+    nameBefore !== currentName ? countOccurrences(store, nameBefore, language) : 0;
 
   return (
     <Group label={t("editor.store")} defaultOpen>
-      <Field
+      <LocalizedField
         label={t("editor.storeName")}
         value={store.name}
-        onFocus={() => setNameBefore(store.name)}
+        language={language}
+        onFocus={() => setNameBefore(currentName)}
         onChange={(name) => onChange({ ...store, name }, "store.name")}
       />
 
@@ -51,20 +60,26 @@ export function StoreFields({
             variant="gold"
             className="mt-2 h-7 text-xs"
             onClick={() => {
-              const { store: renamed } = renameThroughout(store, nameBefore, store.name);
+              const { store: renamed } = renameThroughout(
+                store,
+                nameBefore,
+                currentName,
+                language,
+              );
               // No coalesce key: one deliberate action, one undo step.
               onChange(renamed);
-              setNameBefore(store.name);
+              setNameBefore(currentName);
             }}
           >
-            Rename them to {store.name}
+            Rename them to {currentName}
           </Button>
         </div>
       )}
 
-      <Field
+      <LocalizedField
         label={t("editor.description")}
         value={store.description}
+        language={language}
         multiline
         onChange={(description) =>
           onChange({ ...store, description }, "store.description")

@@ -1,7 +1,7 @@
 "use client";
 
-import type { StoreDefinition } from "@dukkanify/core";
-import { Field, Group, PriceField } from "./controls";
+import type { Language, StoreDefinition } from "@dukkanify/core";
+import { Group, LocalizedField, PriceField } from "./controls";
 import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /** Immutably replaces one product. */
@@ -19,9 +19,12 @@ function patchProduct(
 export function ProductFields({
   store,
   onChange,
+  language,
 }: {
   store: StoreDefinition;
   onChange: (next: StoreDefinition, coalesceKey?: string) => void;
+  /** Which half of the bilingual copy these fields edit. */
+  language: Language;
 }) {
   const { t } = useTranslation();
   return (
@@ -31,16 +34,18 @@ export function ProductFields({
           key={i}
           className="border-t border-pistachio/15 pt-3 first:border-0 first:pt-0"
         >
-          <Field
+          <LocalizedField
             label={t("editor.name")}
             value={product.name}
+            language={language}
             onChange={(name) =>
               onChange(patchProduct(store, i, { name }), `product.${i}.name`)
             }
           />
-          <Field
+          <LocalizedField
             label={t("editor.description")}
             value={product.description}
+            language={language}
             multiline
             onChange={(description) =>
               onChange(
@@ -50,9 +55,15 @@ export function ProductFields({
             }
           />
           <div className="grid grid-cols-2 gap-2">
-            <Field
+            {/* Editing a category here changes only this product's shelf. The
+                categories section lists them separately and the contract
+                requires the two to agree in BOTH languages, so a rename that
+                stops here fails validation on save rather than silently
+                producing a dead link. */}
+            <LocalizedField
               label={t("editor.category")}
               value={product.category}
+              language={language}
               onChange={(category) =>
                 onChange(patchProduct(store, i, { category }), `product.${i}.category`)
               }

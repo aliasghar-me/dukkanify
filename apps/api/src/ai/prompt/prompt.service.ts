@@ -64,12 +64,10 @@ export class PromptService {
             "market specifically — its cities, its idiom, its price expectations — and",
             "price everything in that currency. A store for Karachi is not a store for",
             "Dubai with the numbers changed.",
-            "When the market is Arab, honour an authentic identity. When the",
-            "locale is Arabic, write ALL customer-facing text in natural Arabic",
-            'and set direction to "rtl" — the store name, the description, every',
-            "heading, every button label, every product name and description,",
-            "AND the category names. A shopper must not meet one English word.",
-            'When the locale is English, write in English and use "ltr".',
+            "When the market is Arab, honour an authentic identity. An Arabic",
+            'locale takes direction "rtl"; an English one takes "ltr".',
+            "The locale decides which language a shopper meets first. It does NOT",
+            "decide which languages you write: every localized field carries both.",
           ]
         : [
             // Nobody has chosen a market, so the request is the only evidence of
@@ -85,14 +83,33 @@ export class PromptService {
             "the numbers changed.",
             `Allowed locales: ${LOCALES.join(", ")}.`,
             `Allowed currencies: ${CURRENCIES.join(", ")}.`,
-            "Write ALL customer-facing text in the language of the locale you pick.",
-            'An Arabic or Urdu locale requires natural script, direction "rtl", and',
-            "Cairo or Tajawal fonts — the other families have no Arabic glyphs.",
+            "The locale you pick decides which language a shopper meets first. It",
+            "does NOT decide which languages you write: every localized field",
+            "carries both, per the bilingual rule below.",
+            'An Arabic or Urdu locale requires direction "rtl" and Cairo or Tajawal',
+            "fonts — the other families have no Arabic glyphs.",
             "If the request names no place at all, default to en-AE and AED.",
           ]),
       "",
       "Hard rules — a response that breaks any of these is rejected:",
       "1. Output ONLY a single JSON object. No markdown fences, no prose.",
+      // The schema accepts a bare string too, for the stores generated before
+      // this existed. The model is told to always emit the pair regardless:
+      // offered a choice it takes the cheaper branch, and a store that is
+      // bilingual in its headline and monolingual in its product names is
+      // worse than either, because nothing reveals which fields will switch.
+      '1b. BILINGUAL. Every localized field is an object {"en": "...", "ar": "..."}',
+      "   holding the SAME meaning in English and in Arabic. Never a bare string.",
+      "   This covers: the store name and description; every page title; every",
+      "   hero headline, subheadline and CTA label; every section title; rich",
+      "   text bodies; the contact address; testimonial authors and quotes; and",
+      "   every product name, description and category.",
+      "   The Arabic must be natural Arabic written by a merchant, not a literal",
+      "   translation of the English — and the English must read as English, not",
+      "   as translated Arabic. A person's name is transliterated, not translated:",
+      '   {"en": "Fatima Al-Mansouri", "ar": "فاطمة المنصوري"}.',
+      "   NOT localized, because they are the same in every language: email,",
+      "   phone, slug, prices, colours, fonts, imageSeed.",
       "2. Generate EXACTLY 8 products — or 8 services for a service business.",
       "   Prices are positive integers in minor units: 79.00 => 7900.",
       "   Every one must be a thing this business would really sell, with a name",
@@ -115,9 +132,9 @@ export class PromptService {
       // This list is English, and an Arabic generation copied it verbatim into
       // the one field that then stayed English on an otherwise Arabic store.
       // The vocabulary is a set of concepts, not a set of strings.
-      "   That list is written in English for your reference only. If the store's",
-      "   language is Arabic, write the category names in Arabic — العود, العطور,",
-      "   البخور — never the English word.",
+      "   That list is written in English for your reference only. A category is",
+      "   a localized field like any other, so it carries both halves —",
+      '   {"en": "Oud", "ar": "العود"} — rather than the English word twice.',
       "4. Pages must be exactly: one home, one about, one contact.",
       // The categories clause is here because a real generation omitted it: the
       // model tagged all eight products with the merchant's categories and then
@@ -131,8 +148,19 @@ export class PromptService {
       "   under — AT LEAST 3, and four to eight is typical. Do not pad with",
       "   categories nobody sells.",
       "6. The categories in that section must be the same ones used on the",
-      "   products, spelled identically. A category nobody sells is a dead link.",
+      "   products, spelled identically IN BOTH LANGUAGES. The English halves",
+      "   must match and the Arabic halves must match — a category whose Arabic",
+      "   differs by one word from the product's is a dead link on the Arabic",
+      "   storefront even though the English one works.",
       "7. Colours are hex (#RRGGBB). Fonts must come from the allowed enums.",
+      // A generated store shipped background #EFEDED with foreground #FFFFFF —
+      // every product name invisible. The contract rejects that now, but
+      // saying it here means the first attempt is usually right instead of
+      // spending the one repair pass on it.
+      "   foreground must be clearly readable on background — dark text on a",
+      "   light background or the reverse, never two light tones together.",
+      "   accent must also stand out against background; it draws the category",
+      "   pills. primary fills buttons, so it may be a rich brand colour.",
       // Ten stores across ten trades came back with two heading fonts between
       // them and near-identical radii: the model treats typography as a
       // formality unless the mood is named. Palette already varied, so this

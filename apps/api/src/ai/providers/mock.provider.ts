@@ -3,6 +3,7 @@ import {
   slugify,
   SectionSchema,
   CULTURAL_CATEGORIES,
+  type LocalizedText,
   type SectionDef,
   type StoreDefinition,
 } from "@dukkanify/core";
@@ -217,8 +218,20 @@ function reviseSection(section: SectionDef): SectionDef {
   }
 }
 
-/** Prefixes a marker without breaching the field's maximum length. */
-function revise(text: string, max: number): string {
+/**
+ * Prefixes a marker without breaching the field's maximum length.
+ *
+ * Revises every language a field carries rather than collapsing the pair to
+ * one: a mock that quietly dropped the Arabic half would turn a bilingual
+ * store into a single-language one on the first section regeneration, which is
+ * precisely the bug the offline path is supposed to make visible.
+ */
+function revise(text: LocalizedText, max: number): LocalizedText {
+  if (typeof text === "string") return reviseOne(text, max);
+  return { en: reviseOne(text.en, max), ar: reviseOne(text.ar, max) };
+}
+
+function reviseOne(text: string, max: number): string {
   const revised = `Refined — ${text}`;
   return revised.length <= max ? revised : revised.slice(0, max);
 }

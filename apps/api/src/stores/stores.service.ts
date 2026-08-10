@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
-import { parseStoreDefinition } from "@dukkanify/core";
+import { languageOf, parseStoreDefinition, pick } from "@dukkanify/core";
 import type { SectionDef, StoreDefinition, StoreStatus } from "@dukkanify/core";
 import { StoresRepository } from "./stores.repository";
 import { AiGenerationService } from "../ai/ai-generation.service";
@@ -142,8 +142,12 @@ export class StoresService {
 
     const section = await this.ai.regenerateSection({
       current,
-      storeName: definition.name,
-      storeDescription: definition.description,
+      // Narrowed to the store's own language because these are *context* for
+      // the model, not copy it will emit. Handing the prompt a `{en, ar}`
+      // object where it expects a name would spend tokens teaching it to
+      // ignore a shape it is not being asked to produce here.
+      storeName: pick(definition.name, languageOf(definition.locale)),
+      storeDescription: pick(definition.description, languageOf(definition.locale)),
       locale: definition.locale,
       currency: definition.currency,
       instruction: params.instruction,

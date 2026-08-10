@@ -1,6 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
-import { slugify, type StoreDefinition, type StoreStatus } from "@dukkanify/core";
+import {
+  pick,
+  slugify,
+  toLocalizedText,
+  type LocalizedText,
+  type StoreDefinition,
+  type StoreStatus,
+} from "@dukkanify/core";
 import { PrismaService } from "../common/prisma/prisma.service";
 import { encodeStoreCursor, type StoreCursor } from "./store-cursor";
 import { StoreStaleError } from "./stores.errors";
@@ -8,7 +15,12 @@ import { StoreStaleError } from "./stores.errors";
 /** Dashboard row: enough to render a card, without pulling pages or products. */
 export interface StoreListItem {
   id: string;
-  name: string;
+  /**
+   * Localized, and resolved by the *reader* rather than here. The dashboard
+   * shows this list in the merchant's interface language, while a storefront
+   * shows the store's own — one column cannot pre-decide both.
+   */
+  name: LocalizedText;
   slug: string;
   status: string;
   updatedAt: Date;
@@ -86,8 +98,14 @@ export class StoresRepository {
       select: { id: true, name: true, slug: true, updatedAt: true, status: true },
     });
 
-    const items = rows.slice(0, page.limit);
-    const last = items[items.length - 1];
+    // Narrowed after the cursor is computed, so pagination still keys off the
+    // raw rows. `name` is JSONB and arrives as unknown JSON; the slug stands in
+    // when a row's name cannot be read, which keeps one bad row from costing
+    // the merchant the rest of the list.
+    const items: StoreListItem[] = rows
+      .slice(0, page.limit)
+      .map((row) => ({ ...row, name: toLocalizedText(row.name, row.slug) }));
+    const last = rows[items.length - 1];
     const nextCursor =
       rows.length > page.limit && last
         ? encodeStoreCursor({ updatedAt: last.updatedAt, id: last.id })
@@ -113,7 +131,7 @@ export class StoresRepository {
     return this.prisma.$transaction(async (tx) => {
       const uniqueSlug = await this.ensureUniqueSlug(
         tx,
-        slugify(def.slug || def.name),
+        slugify(def.slug || pick(def.name, "en")),
         storeId,
       );
 

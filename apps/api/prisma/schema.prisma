@@ -37,9 +37,12 @@ model Store {
   id          String   @id @default(cuid())
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   ownerId     String
-  name        String
+  // Localized text: either a plain JSON string (single-language stores, which
+  // includes everything generated before bilingual support) or {"en","ar"}.
+  // Shape enforced by `localized()` in @dukkanify/core before persistence.
+  name        Json
   slug        String   @unique
-  description String
+  description Json
   // Design tokens (palette, typography, direction, locale). Validated by
   // ThemeSchema in @dukkanify/core before persistence.
   theme       Json
@@ -68,7 +71,9 @@ model Page {
   store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
   storeId String
   type    String // "home" | "about" | "contact"
-  title   String
+  title   Json // LocalizedText
+  // Not localized: one page has one address, and a per-language slug would
+  // fork every link that has already been published.
   slug    String
   order   Int     @default(0)
 
@@ -97,12 +102,12 @@ model Product {
   id          String  @id @default(cuid())
   store       Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
   storeId     String
-  name        String
-  description String
+  name        Json // LocalizedText
+  description Json // LocalizedText
   // Minor units (fils) to avoid floating-point money bugs. 79 AED => 7900.
   priceMinor  Int
   currency    String  @default("AED")
-  category    String
+  category    Json // LocalizedText
   imageSeed   String // deterministic fallback seed; always present
   // A real photograph, found at generation time. Nullable because it is a
   // best-effort lookup against a third party: a store must be creatable when
@@ -112,7 +117,13 @@ model Product {
   order       Int     @default(0)
 
   @@index([storeId])
-  @@index([storeId, category])
+  // The composite ([storeId, category]) index went with the column's type:
+  // Postgres will not carry a b-tree index on jsonb the way it did on text,
+  // and Prisma cannot express one. Nothing queried it — no repository or
+  // service filters products by category, the storefront filters the already
+  // loaded page in memory — so this removes an index that was never read
+  // rather than a capability. Filtering by category in SQL would want a
+  // generated key column, not a revived index on localized display text.
   @@map("products")
 }
 

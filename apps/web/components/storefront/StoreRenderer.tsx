@@ -1,13 +1,14 @@
 "use client";
 
 import type {
+  LocalizedText,
   SectionDef,
   SectionType,
   StoreDefinition,
   ProductDef,
   PageDef,
 } from "@dukkanify/core";
-import { formatMoney } from "@dukkanify/core";
+import { formatMoney, languageOf, t as resolveText } from "@dukkanify/core";
 import Link from "next/link";
 import { useState } from "react";
 import { ProductImage } from "./ProductImage";
@@ -25,14 +26,24 @@ import { headingStyle, radiusStyle, themeStyle } from "./fonts";
 interface SectionProps<T extends SectionDef = SectionDef> {
   section: T;
   store: StoreDefinition;
-  /** The category currently filtering the product grid, if any. */
+  /**
+   * Resolves a localized field to the one language this storefront speaks.
+   *
+   * Passed in rather than derived per section so the language is decided once,
+   * at the top, from the store's own `locale` — a section that resolved for
+   * itself could disagree with its siblings and render a half-translated page.
+   * It is emphatically NOT the dashboard's interface language: an Arabic shop
+   * embedded in an English dashboard stays Arabic for its shoppers.
+   */
+  text: (value: LocalizedText) => string;
+  /** The category currently filtering the product grid, if any. Already resolved. */
   activeCategory?: string | null;
   /** Toggles that filter. Lifted to the renderer so the categories section and
    *  the products section — which are siblings — stay in step. */
   onSelectCategory?: (category: string | null) => void;
 }
 
-function HeroSection({ section, store }: SectionProps) {
+function HeroSection({ section, store, text }: SectionProps) {
   if (section.type !== "hero") return null;
   const { palette } = store.theme;
   return (
@@ -45,19 +56,19 @@ function HeroSection({ section, store }: SectionProps) {
         style={headingStyle}
         data-edit="hero.headline"
       >
-        {section.headline}
+        {text(section.headline)}
       </h1>
       <p
         className="mx-auto mt-4 max-w-xl text-base opacity-80 sm:text-lg"
         data-edit="hero.subheadline"
       >
-        {section.subheadline}
+        {text(section.subheadline)}
       </p>
       <button
         className="mt-8 px-6 py-3 font-medium text-white"
         style={{ background: palette.primary, ...radiusStyle }}
       >
-        {section.ctaLabel}
+        {text(section.ctaLabel)}
       </button>
     </section>
   );
@@ -66,6 +77,7 @@ function HeroSection({ section, store }: SectionProps) {
 function CategoriesSection({
   section,
   store,
+  text,
   activeCategory,
   onSelectCategory,
 }: SectionProps) {
@@ -76,21 +88,29 @@ function CategoriesSection({
     <section
       className="border-y px-4 py-8 sm:px-6 sm:py-10"
       style={{ borderColor: accent }}
-      aria-label={section.title}
+      aria-label={text(section.title)}
     >
       <h2 className="mb-6 text-center text-sm uppercase tracking-widest opacity-70">
-        {section.title}
+        {text(section.title)}
       </h2>
       <div className="mx-auto flex max-w-4xl flex-wrap justify-center gap-3">
-        {section.categories.map((c) => {
-          const isActive = activeCategory === c;
+        {section.categories.map((category, i) => {
+          // Resolved before it is compared or emitted. The filter travels as a
+          // plain string so the products section can match it without knowing
+          // anything about language pairs — both sides resolve through the same
+          // `text`, so they agree by construction.
+          const label = text(category);
+          const isActive = activeCategory === label;
           return (
             <button
-              key={c}
+              // Keyed by index rather than by label: two categories can resolve
+              // to the same string when one language of a pair is missing, and
+              // duplicate keys silently drop a chip.
+              key={i}
               type="button"
               // Clicking the active chip clears the filter, so there is always a
               // way back to the full catalogue without a reload.
-              onClick={() => onSelectCategory?.(isActive ? null : c)}
+              onClick={() => onSelectCategory?.(isActive ? null : label)}
               aria-pressed={isActive}
               className="rounded-full px-4 py-1.5 text-sm transition"
               style={
@@ -99,7 +119,7 @@ function CategoriesSection({
                   : { border: `1px solid ${accent}`, color: accent }
               }
             >
-              {c}
+              {label}
             </button>
           );
         })}
@@ -108,13 +128,13 @@ function CategoriesSection({
   );
 }
 
-function ProductsSection({ section, store, activeCategory }: SectionProps) {
+function ProductsSection({ section, store, text, activeCategory }: SectionProps) {
   if (section.type !== "products") return null;
   // Case-insensitive: the model writes category names twice — once on the
   // categories section, once on each product — and they can differ in casing.
   const visible = activeCategory
     ? store.products.filter(
-        (p) => p.category.toLowerCase() === activeCategory.toLowerCase(),
+        (p) => text(p.category).toLowerCase() === activeCategory.toLowerCase(),
       )
     : store.products;
 
@@ -122,7 +142,13 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
   // water never share a photograph while the pool still has unused ones. Keyed
   // on the full product list rather than the filtered one, so a product keeps
   // its picture when a category filter is applied.
-  const photos = assignPhotos(store.products);
+  // Matched on the category as displayed. `subjectFor` reads Arabic as well as
+  // English, so resolving here keeps an Arabic storefront matching against its
+  // own words rather than a language its shopper never sees — and a
+  // single-language store behaves exactly as it did before.
+  const photos = assignPhotos(
+    store.products.map((p) => ({ category: text(p.category), imageSeed: p.imageSeed })),
+  );
 
   return (
     <section
@@ -133,7 +159,7 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
         className="mb-8 text-center text-2xl font-semibold sm:mb-10"
         style={headingStyle}
       >
-        {section.title}
+        {text(section.title)}
       </h2>
       {visible.length === 0 && (
         <p className="text-center text-sm opacity-70">
@@ -151,7 +177,7 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
           >
             <ProductImage
               seed={p.imageSeed}
-              label={p.name}
+              label={text(p.name)}
               // The product's own photograph wins; the curated catalogue is the
               // fallback, and the gradient is the floor. A dead URL falls
               // through the same chain at runtime rather than leaving a hole.
@@ -161,7 +187,7 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
             />
             <div className="p-3">
               <h3 className="truncate text-sm font-medium" style={headingStyle}>
-                {p.name}
+                {text(p.name)}
               </h3>
               <p
                 className="mt-1 text-sm font-semibold"
@@ -177,7 +203,7 @@ function ProductsSection({ section, store, activeCategory }: SectionProps) {
   );
 }
 
-function RichTextSection({ section, store }: SectionProps) {
+function RichTextSection({ section, store, text }: SectionProps) {
   if (section.type !== "richText") return null;
   return (
     <section
@@ -186,15 +212,15 @@ function RichTextSection({ section, store }: SectionProps) {
     >
       <div className="mx-auto max-w-2xl text-center">
         <h2 className="mb-4 text-2xl font-semibold" style={headingStyle}>
-          {section.title}
+          {text(section.title)}
         </h2>
-        <p className="opacity-80">{section.body}</p>
+        <p className="opacity-80">{text(section.body)}</p>
       </div>
     </section>
   );
 }
 
-function ContactSection({ section, store }: SectionProps) {
+function ContactSection({ section, store, text }: SectionProps) {
   if (section.type !== "contact") return null;
   return (
     <section
@@ -205,9 +231,9 @@ function ContactSection({ section, store }: SectionProps) {
           that would otherwise push the page wider than the viewport. */}
       <div className="mx-auto max-w-md break-words text-center">
         <h2 className="mb-4 text-2xl font-semibold" style={headingStyle}>
-          {section.title}
+          {text(section.title)}
         </h2>
-        <p className="opacity-80">{section.address}</p>
+        <p className="opacity-80">{text(section.address)}</p>
         <p className="mt-2 opacity-80">{section.email}</p>
         <p className="opacity-80">{section.phone}</p>
       </div>
@@ -215,7 +241,7 @@ function ContactSection({ section, store }: SectionProps) {
   );
 }
 
-function TestimonialsSection({ section, store }: SectionProps) {
+function TestimonialsSection({ section, store, text }: SectionProps) {
   if (section.type !== "testimonials") return null;
   return (
     <section
@@ -223,13 +249,13 @@ function TestimonialsSection({ section, store }: SectionProps) {
       style={{ background: store.theme.palette.background }}
     >
       <h2 className="mb-10 text-center text-2xl font-semibold" style={headingStyle}>
-        {section.title}
+        {text(section.title)}
       </h2>
       <div className="mx-auto grid max-w-4xl gap-6 sm:grid-cols-2">
-        {section.items.map((t, i) => (
+        {section.items.map((item, i) => (
           <blockquote key={i} className="rounded-lg border bg-white/60 p-5">
-            <p className="italic opacity-90">“{t.quote}”</p>
-            <footer className="mt-3 text-sm font-medium">— {t.author}</footer>
+            <p className="italic opacity-90">“{text(item.quote)}”</p>
+            <footer className="mt-3 text-sm font-medium">— {text(item.author)}</footer>
           </blockquote>
         ))}
       </div>
@@ -263,11 +289,13 @@ function StoreNavItem({
   isCurrent,
   href,
   onNavigate,
+  text,
 }: {
   page: PageDef;
   isCurrent: boolean;
   href?: string;
   onNavigate?: (pageSlug: string) => void;
+  text: (value: LocalizedText) => string;
 }) {
   const className = isCurrent ? "font-medium underline underline-offset-4" : "opacity-80";
 
@@ -278,7 +306,7 @@ function StoreNavItem({
         className={className}
         aria-current={isCurrent ? "page" : undefined}
       >
-        {page.title}
+        {text(page.title)}
       </Link>
     );
   }
@@ -290,11 +318,11 @@ function StoreNavItem({
         className={className}
         aria-current={isCurrent ? "page" : undefined}
       >
-        {page.title}
+        {text(page.title)}
       </button>
     );
   }
-  return <span className={className}>{page.title}</span>;
+  return <span className={className}>{text(page.title)}</span>;
 }
 
 export interface StoreRendererProps {
@@ -322,6 +350,11 @@ export function StoreRenderer({
   // The home page's slug is model-generated ("home", "الرئيسية", …), so resolve
   // by slug when one is asked for and fall back to the page typed `home` —
   // never to `pages[0]`, whose order the model also chose.
+  // One language for the whole storefront, taken from the store's own locale
+  // and never from the dashboard's. A merchant reading their admin in English
+  // is not a reason to show an Arabic shop's customers English.
+  const text = (value: LocalizedText) => resolveText(value, languageOf(store.locale));
+
   const home = store.pages.find((p) => p.type === "home") ?? store.pages[0];
   const page = pageSlug ? (store.pages.find((p) => p.slug === pageSlug) ?? home) : home;
   // Filtering lives here, not in a section: the chips and the grid are siblings.
@@ -371,7 +404,7 @@ export function StoreRenderer({
           className="text-lg font-bold"
           style={{ color: store.theme.palette.primary }}
         >
-          {store.name}
+          {text(store.name)}
         </span>
         <nav aria-label="Store pages" className="flex flex-wrap gap-4 text-sm">
           {store.pages.map((p) => (
@@ -389,6 +422,7 @@ export function StoreRenderer({
                   : undefined
               }
               onNavigate={onNavigate}
+              text={text}
             />
           ))}
         </nav>
@@ -401,6 +435,7 @@ export function StoreRenderer({
             key={i}
             section={section}
             store={store}
+            text={text}
             activeCategory={activeCategory}
             onSelectCategory={setActiveCategory}
           />
@@ -412,8 +447,8 @@ export function StoreRenderer({
           a shopper should not meet them in the wrong language. */}
       <footer className="px-6 py-8 text-center text-xs opacity-60">
         {store.direction === "rtl"
-          ? `© ${store.name} — صُنع بواسطة Dukkanify`
-          : `© ${store.name} — built with Dukkanify`}
+          ? `© ${text(store.name)} — صُنع بواسطة Dukkanify`
+          : `© ${text(store.name)} — built with Dukkanify`}
       </footer>
     </div>
   );

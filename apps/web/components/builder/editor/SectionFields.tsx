@@ -1,7 +1,12 @@
 "use client";
 
-import type { SectionDef } from "@dukkanify/core";
-import { Field } from "./controls";
+import {
+  t as resolveText,
+  withLanguage,
+  type Language,
+  type SectionDef,
+} from "@dukkanify/core";
+import { Field, LocalizedField } from "./controls";
 import { useTranslation } from "@/components/i18n/LocaleProvider";
 
 /**
@@ -14,30 +19,36 @@ import { useTranslation } from "@/components/i18n/LocaleProvider";
 export function SectionFields({
   section,
   onChange,
+  language,
 }: {
   section: SectionDef;
   /** `field` names the edited property, so each one is its own undo step. */
   onChange: (patch: Partial<SectionDef>, field: string) => void;
+  /** Which half of the bilingual copy these fields edit. */
+  language: Language;
 }) {
   const { t } = useTranslation();
   switch (section.type) {
     case "hero":
       return (
         <>
-          <Field
+          <LocalizedField
             label={t("editor.headline")}
             value={section.headline}
+            language={language}
             onChange={(headline) => onChange({ headline }, "headline")}
           />
-          <Field
+          <LocalizedField
             label={t("editor.subheadline")}
             value={section.subheadline}
+            language={language}
             multiline
             onChange={(subheadline) => onChange({ subheadline }, "subheadline")}
           />
-          <Field
+          <LocalizedField
             label={t("editor.buttonLabel")}
             value={section.ctaLabel}
+            language={language}
             onChange={(ctaLabel) => onChange({ ctaLabel }, "ctaLabel")}
           />
         </>
@@ -46,21 +57,31 @@ export function SectionFields({
     case "categories":
       return (
         <>
-          <Field
+          <LocalizedField
             label={t("editor.title")}
             value={section.title}
+            language={language}
             onChange={(title) => onChange({ title }, "title")}
           />
+          {/* Edited as one comma-separated line, in the current language only.
+              Each entry is matched back to its old pair BY POSITION, so the
+              other language survives a rename in this one. Reordering the list
+              therefore reorders both languages together, which is the intended
+              reading — these are the same shelves, named twice. */}
           <Field
             label={t("editor.categoriesHint")}
-            value={section.categories.join(", ")}
+            value={section.categories.map((c) => resolveText(c, language)).join(", ")}
             onChange={(value) =>
               onChange(
                 {
                   categories: value
                     .split(",")
                     .map((c) => c.trim())
-                    .filter(Boolean),
+                    .filter(Boolean)
+                    .map((label, i) => {
+                      const existing = section.categories[i];
+                      return existing ? withLanguage(existing, language, label) : label;
+                    }),
                 },
                 "categories",
               )
@@ -71,9 +92,10 @@ export function SectionFields({
 
     case "products":
       return (
-        <Field
+        <LocalizedField
           label={t("editor.title")}
           value={section.title}
+          language={language}
           onChange={(title) => onChange({ title }, "title")}
         />
       );
@@ -81,14 +103,16 @@ export function SectionFields({
     case "richText":
       return (
         <>
-          <Field
+          <LocalizedField
             label={t("editor.title")}
             value={section.title}
+            language={language}
             onChange={(title) => onChange({ title }, "title")}
           />
-          <Field
+          <LocalizedField
             label={t("editor.body")}
             value={section.body}
+            language={language}
             multiline
             rows={5}
             onChange={(body) => onChange({ body }, "body")}
@@ -99,9 +123,10 @@ export function SectionFields({
     case "contact":
       return (
         <>
-          <Field
+          <LocalizedField
             label={t("editor.title")}
             value={section.title}
+            language={language}
             onChange={(title) => onChange({ title }, "title")}
           />
           <Field
@@ -114,9 +139,10 @@ export function SectionFields({
             value={section.phone}
             onChange={(phone) => onChange({ phone }, "phone")}
           />
-          <Field
+          <LocalizedField
             label={t("editor.address")}
             value={section.address}
+            language={language}
             multiline
             onChange={(address) => onChange({ address }, "address")}
           />
@@ -126,16 +152,18 @@ export function SectionFields({
     case "testimonials":
       return (
         <>
-          <Field
+          <LocalizedField
             label={t("editor.title")}
             value={section.title}
+            language={language}
             onChange={(title) => onChange({ title }, "title")}
           />
           {section.items.map((item, i) => (
             <div key={i} className="mt-2">
-              <Field
+              <LocalizedField
                 label={`Quote ${i + 1}`}
                 value={item.quote}
+                language={language}
                 multiline
                 onChange={(quote) =>
                   onChange(
@@ -146,9 +174,10 @@ export function SectionFields({
                   )
                 }
               />
-              <Field
+              <LocalizedField
                 label={`Author ${i + 1}`}
                 value={item.author}
+                language={language}
                 onChange={(author) =>
                   onChange(
                     {

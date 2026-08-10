@@ -15,25 +15,31 @@ import { StoreSnapshotInvalidError } from "./stores.errors";
  * cannot be restored later. Better to fail the write than to record a version
  * that is already un-restorable.
  */
+/**
+ * Localized columns arrive as `unknown` rather than `LocalizedText` on purpose.
+ * They are JSONB, so Prisma can only promise "some JSON"; asserting the pair
+ * shape here would be a claim about the database's contents made by the code
+ * that reads it. `parseStoreDefinition` below is what actually establishes it.
+ */
 export interface RelationalStore {
-  name: string;
+  name: unknown;
   slug: string;
-  description: string;
+  description: unknown;
   locale: string;
   direction: string;
   currency: string;
   theme: unknown;
   products: Array<{
-    name: string;
-    description: string;
+    name: unknown;
+    description: unknown;
     priceMinor: number;
-    category: string;
+    category: unknown;
     imageSeed: string;
     imageUrl: string | null;
   }>;
   pages: Array<{
     type: string;
-    title: string;
+    title: unknown;
     slug: string;
     sections: Array<{ content: unknown }>;
   }>;

@@ -1,6 +1,13 @@
 "use client";
 
-import { toMajor, toMinor } from "@dukkanify/core";
+import {
+  toMajor,
+  toMinor,
+  t as resolveText,
+  withLanguage,
+  type Language,
+  type LocalizedText,
+} from "@dukkanify/core";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -67,6 +74,49 @@ export function Field({
         />
       )}
     </label>
+  );
+}
+
+/**
+ * A `Field` over one language of a bilingual value.
+ *
+ * The store now holds both languages for every piece of copy, but a merchant
+ * types in one at a time — so this edits the half named by `language` and puts
+ * the other half back untouched. Writing the raw string would silently discard
+ * the translation the merchant cannot see in the box, which is the single
+ * easiest way to lose half a store to a one-character edit.
+ *
+ * `dir`/`lang` are set from the language being edited rather than inherited, so
+ * Arabic text types right-to-left inside the left-to-right dashboard.
+ */
+export function LocalizedField({
+  label,
+  value,
+  language,
+  onChange,
+  onFocus,
+  multiline = false,
+  rows = 2,
+}: {
+  label: string;
+  value: LocalizedText;
+  language: Language;
+  onChange: (v: LocalizedText) => void;
+  onFocus?: () => void;
+  multiline?: boolean;
+  rows?: number;
+}) {
+  return (
+    <div dir={language === "ar" ? "rtl" : "ltr"} lang={language}>
+      <Field
+        label={label}
+        value={resolveText(value, language)}
+        onChange={(next) => onChange(withLanguage(value, language, next))}
+        onFocus={onFocus}
+        multiline={multiline}
+        rows={rows}
+      />
+    </div>
   );
 }
 

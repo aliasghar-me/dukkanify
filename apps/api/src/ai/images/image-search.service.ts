@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { pick, type LocalizedText } from "@dukkanify/core";
 
 /**
  * Finds real photographs for generated products, at generation time.
@@ -128,10 +129,18 @@ export class ImageSearchService {
    * suitable was found — the caller keeps its existing fallbacks for those.
    */
   async findForProducts(
-    products: ReadonlyArray<{ category: string }>,
+    products: ReadonlyArray<{ category: LocalizedText }>,
     context: string,
   ): Promise<(string | null)[]> {
-    const categories = [...new Set(products.map((p) => p.category))];
+    // Always searched in English. Openverse indexes English metadata, so an
+    // Arabic query is not a worse query — it is a query against text the index
+    // barely holds, and it returned nothing at all for every Arabic category
+    // tried. Bilingual categories mean an Arabic store can finally be searched
+    // with the same words an English one is, instead of falling through to
+    // gradients for being Arabic.
+    const keyFor = (product: { category: LocalizedText }) => pick(product.category, "en");
+
+    const categories = [...new Set(products.map(keyFor))];
     const deadline = Date.now() + TOTAL_BUDGET_MS;
 
     const found = new Map<string, string[]>();
@@ -150,14 +159,15 @@ export class ImageSearchService {
     const used = new Set<string>();
 
     return products.map((product) => {
-      const photos = found.get(product.category);
+      const key = keyFor(product);
+      const photos = found.get(key);
       if (!photos || photos.length === 0) return null;
 
-      const start = cursor.get(product.category) ?? 0;
+      const start = cursor.get(key) ?? 0;
       for (let step = 0; step < photos.length; step++) {
         const candidate = photos[(start + step) % photos.length];
         if (candidate && !used.has(candidate)) {
-          cursor.set(product.category, start + step + 1);
+          cursor.set(key, start + step + 1);
           used.add(candidate);
           return candidate;
         }

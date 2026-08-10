@@ -82,3 +82,46 @@ export function pick(value: LocalizedText, language: Language): string {
 export function pair(en: string, ar: string): LanguagePair {
   return { en, ar };
 }
+
+/**
+ * Replaces one language of a field, leaving the other untouched.
+ *
+ * This is what an editor needs and `pair()` cannot give it: the merchant is
+ * typing in one language at a time, and a naive write would replace the whole
+ * value and silently discard the translation they cannot currently see.
+ *
+ * A plain string widens into a pair rather than staying flat, with the previous
+ * text kept as the other language. That is the honest reading of the edit: the
+ * old string *was* the store's only copy, so it is still the best available text
+ * for the language the merchant is not editing, and dropping it would turn one
+ * edit into a half-empty store.
+ */
+export function withLanguage(
+  value: LocalizedText,
+  language: Language,
+  next: string,
+): LanguagePair {
+  const current = typeof value === "string" ? { en: value, ar: value } : value;
+  return { ...current, [language]: next };
+}
+
+/** The permissive shape, for reading text back out of a JSON column. */
+export const LocalizedTextSchema = localized(z.string());
+
+/**
+ * Narrows untrusted JSON to `LocalizedText`.
+ *
+ * The columns holding this text are JSONB, so the database can only promise
+ * "some JSON" — every read is a boundary where a cast would be a lie. Rows are
+ * only ever written through the contract, so a failure here means an invariant
+ * has already been broken upstream.
+ *
+ * It returns a fallback rather than throwing because the callers are list and
+ * render paths: one malformed row should cost that row its name, not blank the
+ * merchant's whole dashboard. Callers that genuinely cannot proceed on bad data
+ * — the version snapshot mapper — validate the whole definition instead.
+ */
+export function toLocalizedText(value: unknown, fallback = ""): LocalizedText {
+  const parsed = LocalizedTextSchema.safeParse(value);
+  return parsed.success ? parsed.data : fallback;
+}

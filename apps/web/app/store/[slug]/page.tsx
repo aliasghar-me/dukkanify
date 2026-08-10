@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { languageOf, t } from "@dukkanify/core";
 import { notFound } from "next/navigation";
 import { StoreRenderer } from "@/components/storefront/StoreRenderer";
 import { fetchPublishedStore } from "@/lib/publishedStore";
@@ -12,12 +13,19 @@ export async function generateMetadata({
   const store = await fetchPublishedStore(slug).catch(() => null);
   if (!store) return { title: "Store not found · Dukkanify" };
 
+  // Resolved in the store's own language, matching what the page below renders.
+  // A search result or a shared link that named the shop in a different
+  // language from its storefront would be a worse lie than an untranslated one.
+  const language = languageOf(store.locale);
+  const name = t(store.name, language);
+  const description = t(store.description, language);
+
   return {
-    title: `${store.name} · Dukkanify`,
-    description: store.description,
+    title: `${name} · Dukkanify`,
+    description,
     openGraph: {
-      title: store.name,
-      description: store.description,
+      title: name,
+      description,
       locale: store.locale,
       type: "website",
     },
