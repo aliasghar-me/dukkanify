@@ -32,6 +32,12 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The schema lives in apps/api, so prisma's root-resolved postinstall does
+      # not generate the client. Without this, typecheck fails on every
+      # `prisma.*` call and on the Prisma namespace itself — for a reason that
+      # has nothing to do with the change being deployed. ci.yml does the same.
+      - name: Generate the Prisma client
+        run: pnpm --filter @dukkanify/api exec prisma generate
       # `verify` is core build → lint → format:check → typecheck → test.
       - run: pnpm verify
       - name: Production build
