@@ -485,3 +485,118 @@ describe("categories section — three is the floor", () => {
     expect(withCategoryCount(4).success).toBe(true);
   });
 });
+
+describe("StoreDefinition — a palette must be readable", () => {
+  function withPalette(overrides: Record<string, string>) {
+    const store = validStore();
+    store.theme.palette = { ...store.theme.palette, ...overrides };
+    return StoreDefinitionSchema.safeParse(store);
+  }
+
+  it("rejects the palette that actually shipped white-on-white", () => {
+    // A real generated store: background #EFEDED, foreground #FFFFFF, ratio
+    // 1.1:1. Every product name and heading rendered invisible on the live
+    // site. It satisfied every other rule in this schema.
+    const result = withPalette({ background: "#EFEDED", foreground: "#FFFFFF" });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(JSON.stringify(result.error.issues)).toMatch(/contrast|readab/i);
+  });
+
+  it("accepts a palette that meets AA for body text", () => {
+    expect(withPalette({ background: "#FFFFFF", foreground: "#1C160F" }).success).toBe(
+      true,
+    );
+  });
+
+  it("leaves `primary` unconstrained, because it is a fill", () => {
+    // Gold on white is 2.41:1. `primary` fills buttons, which carry text in a
+    // contrasting colour on top, so holding it to a text threshold would
+    // reject the Emirati gold this product is built around — fixing a problem
+    // it does not have while breaking the brand.
+    expect(withPalette({ background: "#FFFFFF", primary: "#C8A24B" }).success).toBe(true);
+  });
+
+  it("rejects an accent that vanishes — the category pills use it", () => {
+    // Observed separately: category pills rendered as near-invisible outlines.
+    expect(withPalette({ background: "#FBF8F3", accent: "#FCFAF6" }).success).toBe(false);
+  });
+
+  it("still allows a dark theme, where the contrast simply inverts", () => {
+    expect(
+      withPalette({
+        background: "#0C0C0C",
+        foreground: "#F5F5F5",
+        primary: "#D9A441",
+        accent: "#C8A24B",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("names the offending pair, so a repair pass can act on it", () => {
+    const result = withPalette({ background: "#EFEDED", foreground: "#FFFFFF" });
+    if (result.success) throw new Error("expected a failure");
+    const text = JSON.stringify(result.error.issues);
+    expect(text).toContain("foreground");
+    expect(text).toContain("background");
+  });
+});
+
+describe("GenerationInput — tolerating a client's 'unset' sentinel", () => {
+  it.each([
+    ["auto", "auto"],
+    ["empty string", ""],
+    ["whitespace", "  "],
+  ])("treats locale=%s as not specified", (_label, value) => {
+    // A browser holding a cached bundle from an earlier deploy sent
+    // `locale: "auto"` — its own sentinel for "let the model decide" — and got
+    // a 400 it could not explain, with no way to know its JavaScript was
+    // stale. The field is optional and absent already means infer, so the
+    // sentinels should mean the same rather than fail the request.
+    const result = GenerationInputSchema.safeParse({
+      prompt: "Create a modest fashion store for women in Dubai.",
+      locale: value,
+    });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.locale).toBeUndefined();
+  });
+
+  it.each([
+    ["auto", "auto"],
+    ["empty string", ""],
+  ])("treats currency=%s as not specified", (_label, value) => {
+    const result = GenerationInputSchema.safeParse({
+      prompt: "Create a modest fashion store for women in Dubai.",
+      currency: value,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("treats an empty category as not specified", () => {
+    const result = GenerationInputSchema.safeParse({
+      prompt: "Create a modest fashion store for women in Dubai.",
+      category: "",
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("still refuses a locale that is wrong rather than unset", () => {
+    // Tolerance is for sentinels, not for typos. "en-XX" is a real attempt at
+    // a market and must still fail loudly.
+    expect(
+      GenerationInputSchema.safeParse({
+        prompt: "Create a modest fashion store for women in Dubai.",
+        locale: "en-XX",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("still honours a real pin", () => {
+    const result = GenerationInputSchema.safeParse({
+      prompt: "Create a modest fashion store for women in Dubai.",
+      locale: "ar-AE",
+    });
+    expect(result.success && result.data.locale).toBe("ar-AE");
+  });
+});
