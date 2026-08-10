@@ -1,8 +1,15 @@
 # Production stack. Everything the VPS runs, in one file.
 #
-# Caddy is NOT here: the VPS already runs it for other applications, so it stays
-# on the host and proxies to the loopback ports published below. Putting a
-# second reverse proxy in this file would fight the one that already works.
+# The reverse proxy is NOT here. Hostinger's VPS image provisions Traefik at
+# /docker/traefik/docker-compose.yml, already bound to 80/443 with a
+# Let's Encrypt resolver and an HTTP-to-HTTPS redirect. Adding a second proxy
+# would mean fighting it for those ports for no gain, so the app services
+# advertise themselves to it with labels instead.
+#
+# Traefik runs with `exposedbydefault=false`, so a container is invisible to it
+# until it sets `traefik.enable=true` — nothing here is exposed by accident.
+# It also runs on the host network, so each service must state its container
+# port explicitly; Traefik cannot infer it.
 #
 # Secrets come from .env.production, which is gitignored. See
 # .env.production.example for the names.
@@ -52,8 +59,16 @@ services:
     environment:
       NODE_ENV: production
       API_PORT: 4000
+    # Published on loopback as well, purely so the box can be debugged with
+    # curl without going out through the proxy and back.
     ports:
       - "127.0.0.1:4000:4000"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.dukkanify-api.rule: "Host(`${API_DOMAIN}`)"
+      traefik.http.routers.dukkanify-api.entrypoints: "websecure"
+      traefik.http.routers.dukkanify-api.tls.certresolver: "letsencrypt"
+      traefik.http.services.dukkanify-api.loadbalancer.server.port: "4000"
     # Starting the API before Postgres accepts connections produces a crash
     # loop that looks like a code fault. Wait for healthy, not merely started.
     depends_on:
@@ -106,6 +121,12 @@ services:
       API_INTERNAL_URL: http://api:4000
     ports:
       - "127.0.0.1:3000:3000"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.dukkanify-web.rule: "Host(`${WEB_DOMAIN}`)"
+      traefik.http.routers.dukkanify-web.entrypoints: "websecure"
+      traefik.http.routers.dukkanify-web.tls.certresolver: "letsencrypt"
+      traefik.http.services.dukkanify-web.loadbalancer.server.port: "3000"
     depends_on:
       - api
 
