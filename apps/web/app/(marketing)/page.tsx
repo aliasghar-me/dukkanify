@@ -78,7 +78,7 @@ export default async function LandingPage() {
           </a>
 
           <div className="text-pistachio">
-            <LanguageSwitcher compact />
+            <LanguageSwitcher />
           </div>
 
           {/* A returning merchant needs a way back in that is not phrased as

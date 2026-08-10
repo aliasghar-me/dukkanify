@@ -72,7 +72,7 @@ export function AppShell({
 
           <div className="ms-auto flex items-center gap-2">
             <div className="hidden text-sand lg:block">
-              <LanguageSwitcher compact />
+              <LanguageSwitcher />
             </div>
             {user && (
               <div className="hidden lg:block">

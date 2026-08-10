@@ -151,7 +151,7 @@ export function BuilderTopBar({
 
         <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-pistachio/20 md:block" />
         <div className="hidden text-sand md:block">
-          <LanguageSwitcher compact />
+          <LanguageSwitcher />
         </div>
         {/* The same component the shell uses. The builder keeps its own bar —
             a full-bleed editor needs save and publish in reach — but the
