@@ -13,22 +13,47 @@
  * tests, free of an API key, and immune to a search engine's bad day.
  *
  * Regenerate with scripts/curate-photos.mjs when subjects are added.
+ *
+ * ## Every entry here has been looked at
+ *
+ * Nothing filters this list at runtime. The denylist and relevance checks in
+ * `ImageSearchService` guard live Openverse results and never see these URLs, so
+ * each one is a standing decision made by eye — and an opaque StockSnap id tells
+ * you nothing about what it depicts.
+ *
+ * All 111 unique images were reviewed and 13 removed, on two grounds:
+ *
+ *   - the product is absent or is a different product — a rail of EMPTY hangers
+ *     under `clothing`, a full-length portrait with no watch in frame under
+ *     `watch`, a soap bubble in a street and a public washroom sink under
+ *     `soap`, a wedding place setting under `tea`, a dining room under
+ *     `ceramic`, a shop facade under `perfume`, an anklet on a bare foot under
+ *     `bracelet`;
+ *   - or the framing is about a body rather than a product — a sports-bra torso
+ *     shot and a sensual beauty editorial, both under `necklace`.
+ *
+ * One more went for a reason worth naming separately: a temple shrine censer
+ * under `oud`/`bukhoor`. It was on-subject and inoffensive, but a place of
+ * worship is not a product photograph, and the search denylist already refuses
+ * religious imagery for the same reason.
+ *
+ * Adding a URL here means opening it and asking two questions: can a shopper see
+ * the thing being sold, and would you show it to anyone without warning. If the
+ * answer to either is no, leave it out — "irrelevant is worse than absent"
+ * applies to this file exactly as it applies to live search.
  */
 export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
   perfume: [
     "https://cdn.stocksnap.io/img-thumbs/960w/0BZ1W3NNQK.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/CV6AI5T3K5.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/N4U1VUOPNX.jpg",
   ],
   oud: [
     "https://cdn.stocksnap.io/img-thumbs/960w/5C9084CBEA.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/SH7ZEUENNZ.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/42CUBCQ192.jpg",
   ],
   bukhoor: [
     "https://cdn.stocksnap.io/img-thumbs/960w/5C9084CBEA.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/SH7ZEUENNZ.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/42CUBCQ192.jpg",
   ],
   gift: [
     "https://cdn.stocksnap.io/img-thumbs/960w/MVXFOGU8DF.jpg",
@@ -52,19 +77,14 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
   ],
   necklace: [
     "https://cdn.stocksnap.io/img-thumbs/960w/HTOTME2TTP.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/E06445EA2B.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/B3FWPBJURM.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/O5USQD0F3M.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/ILP6CFYHQI.jpg",
   ],
   bracelet: [
     "https://cdn.stocksnap.io/img-thumbs/960w/UIOVMDUXOM.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/Q8I1WXBTXS.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/GMXEZCLUPC.jpg",
   ],
   watch: [
     "https://cdn.stocksnap.io/img-thumbs/960w/S6JWBGXSUM.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/X6BW9YMWXV.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/IVZDQN85VY.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/XW2IM1GSYM.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/XYKQTOJVAL.jpg",
@@ -75,7 +95,6 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/DDAA823B04.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/JN0TSD4UG5.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/OIVWGYI0H5.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/LTQSRPX2A4.jpg",
   ],
   // Two entries were removed here after looking at them rather than at their
   // filenames. T5ZR7KSJZQ was a cropped photograph of shoes and trouser hems at
@@ -117,7 +136,6 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
   tea: [
     "https://cdn.stocksnap.io/img-thumbs/960w/YGNEZY5VY9.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/0ZS74TCOME.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/WWTGXASFHS.jpg",
   ],
   chocolate: [
     "https://cdn.stocksnap.io/img-thumbs/960w/7LZI1C9X75.jpg",
@@ -151,12 +169,10 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/0Q23V7QFR8.jpg",
   ],
   soap: [
-    "https://cdn.stocksnap.io/img-thumbs/960w/9229CE4F6D.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/BAP2TUBT3D.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/BXMC5UNN4G.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/AULHEZDSCC.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/JTZVBAZR80.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/D3901L7G93.jpg",
   ],
   candle: [
     "https://cdn.stocksnap.io/img-thumbs/960w/EZ95OEOSLM.jpg",
@@ -172,7 +188,6 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/FRRB2WV88A.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/5AGZX1ZSDQ.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/YCQ48YHIVO.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/ILSFI5FQBR.jpg",
   ],
   leather: [
     "https://cdn.stocksnap.io/img-thumbs/960w/DC246EC89C.jpg",
@@ -180,7 +195,6 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/I1GV6WICCT.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/DFDGN6Q757.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/93C91C28E5.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/NB8TI7JLMP.jpg",
   ],
   flower: [
     "https://cdn.stocksnap.io/img-thumbs/960w/SHXKTYF3C9.jpg",
