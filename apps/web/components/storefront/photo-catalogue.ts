@@ -77,9 +77,16 @@ export const PHOTO_CATALOGUE: Record<string, readonly string[]> = {
     "https://cdn.stocksnap.io/img-thumbs/960w/OIVWGYI0H5.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/LTQSRPX2A4.jpg",
   ],
+  // Two entries were removed here after looking at them rather than at their
+  // filenames. T5ZR7KSJZQ was a cropped photograph of shoes and trouser hems at
+  // a wedding — a picture of footwear standing in for a dress — and YSWBX4I5PP
+  // was a sun-flared mood shot of two figures bent backwards in a meadow, in
+  // which no garment is legible at all. Neither was unsafe; both failed the
+  // simpler test, which is that a shopper should be able to see the thing being
+  // sold. "Irrelevant is worse than absent" applies to the curated catalogue
+  // exactly as it applies to live search, and this list has no filter in front
+  // of it — every URL here is a standing decision that someone made by eye.
   dress: [
-    "https://cdn.stocksnap.io/img-thumbs/960w/YSWBX4I5PP.jpg",
-    "https://cdn.stocksnap.io/img-thumbs/960w/T5ZR7KSJZQ.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/KDQ60E3BPD.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/11NMJKFJGK.jpg",
     "https://cdn.stocksnap.io/img-thumbs/960w/1TWDKI0XXA.jpg",

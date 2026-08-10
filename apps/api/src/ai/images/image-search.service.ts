@@ -46,6 +46,35 @@ const PAGE_SIZE = 12;
  * mistake, caught before the image is ever stored rather than after.
  */
 const DENYLIST = [
+  // Sexualized, suggestive or provocative imagery. A storefront is shown to a
+  // general audience without warning, and Openverse is an open index that
+  // contains plenty of this correctly licensed and on-subject for a clothing
+  // search — relevance is not a proxy for appropriateness, so these are judged
+  // separately. Erring toward a missing photograph is cheap: the renderer falls
+  // back to the catalogue and then a gradient. Erring the other way is not.
+  "sexy",
+  "sexual",
+  "erotic",
+  "sensual",
+  "seductive",
+  "provocative",
+  "boudoir",
+  "pinup",
+  "underwear",
+  "bra",
+  "panties",
+  "cleavage",
+  "naked",
+  "stripper",
+  "striptease",
+  "fetish",
+  "porn",
+  "adult",
+  // Auditing the previous curated catalogue found sunbathers filed under
+  // "water" — on-subject for a search that had nothing to do with the beach.
+  "sunbathing",
+  "sunbather",
+  "beachwear",
   "alcohol",
   "beer",
   "wine",
@@ -262,8 +291,15 @@ export class ImageSearchService {
     // Whole-word matching: "bar" must not reject "barbecue", and "gun" must not
     // reject "burgundy". Substring matching made the denylist reject far more
     // than it was meant to.
+    //
+    // Singulars are checked as well as the literal word, because the metadata
+    // is written by whoever uploaded the photograph: "bikinis" and "swimsuits"
+    // were reaching storefronts purely because the denylist held the singular.
     const words = new Set(haystack.split(/[^a-z]+/).filter(Boolean));
-    if (DENYLIST.some((banned) => words.has(banned))) return false;
+    const singulars = new Set([...words].map(singular));
+    if (DENYLIST.some((banned) => words.has(banned) || singulars.has(banned))) {
+      return false;
+    }
 
     const subjectWords = `${category} ${context}`
       .toLowerCase()
@@ -273,8 +309,37 @@ export class ImageSearchService {
     // Nothing specific was asked for, so nothing can vouch for the answer.
     if (subjectWords.length === 0) return false;
 
-    return subjectWords.some(
-      (word) => words.has(word) || words.has(`${word}s`) || haystack.includes(word),
-    );
+    return subjectWords.some((word) => mentions(words, word));
   }
+}
+
+/** Crude but sufficient: the metadata is tags and titles, not prose. */
+function singular(word: string): string {
+  if (word.endsWith("ies") && word.length > 4) return `${word.slice(0, -3)}y`;
+  if (word.endsWith("es") && word.length > 3) return word.slice(0, -2);
+  if (word.endsWith("s") && word.length > 2) return word.slice(0, -1);
+  return word;
+}
+
+/**
+ * Whether the metadata genuinely names the subject.
+ *
+ * This used to end in `haystack.includes(word)`, a substring test against the
+ * whole metadata blob — so a search for "Oud" accepted a photograph of a
+ * **cloud**y sky, and any three-letter subject matched somewhere in almost
+ * anything. That is precisely the vague, unrelated result a shopper must never
+ * be shown.
+ *
+ * The forgiving behaviour it was there for is real, though: "perfumery" ought to
+ * satisfy "perfume". So a prefix still counts — but only as a *prefix*, and only
+ * for subjects long enough that a shared opening is evidence rather than
+ * coincidence. Below that, an exact word or its plural is required, which is
+ * what keeps "cloud" away from "oud".
+ */
+const PREFIX_MATCH_MIN_LENGTH = 5;
+
+function mentions(words: Set<string>, subject: string): boolean {
+  if (words.has(subject) || words.has(`${subject}s`)) return true;
+  if (subject.length < PREFIX_MATCH_MIN_LENGTH) return false;
+  return [...words].some((word) => word.startsWith(subject));
 }
