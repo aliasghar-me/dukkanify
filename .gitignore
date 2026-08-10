@@ -37,3 +37,6 @@ next-env.d.ts
 
 # Production secrets, filled in on the VPS.
 .env.production
+
+# Per-machine Claude Code permissions, not project configuration.
+.claude/settings.local.json
