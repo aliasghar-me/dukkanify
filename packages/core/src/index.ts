@@ -1,3 +1,4 @@
+export * from "./contrast";
 export * from "./cultural";
 export * from "./localized";
 export * from "./money";
