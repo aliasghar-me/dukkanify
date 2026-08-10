@@ -42,12 +42,51 @@ const OUTPUT = [
   ["marketing.outDirection", "marketing.outDirectionDesc"],
 ] as const satisfies ReadonlyArray<readonly [TranslationKey, TranslationKey]>;
 
+/**
+ * The four steps, in the order a merchant meets them.
+ *
+ * Deliberately not four cards. A step sequence is the one thing on this page
+ * with a genuine order, and identical boxes in a row communicate "these are
+ * peers" — the opposite. The numerals hang in the margin at display size and a
+ * single rule runs behind them, so the order is carried by the composition and
+ * the eye is pulled down the spine rather than across a grid.
+ */
+const STEPS = [
+  ["marketing.step1Title", "marketing.step1Body"],
+  ["marketing.step2Title", "marketing.step2Body"],
+  ["marketing.step3Title", "marketing.step3Body"],
+  ["marketing.step4Title", "marketing.step4Body"],
+] as const satisfies ReadonlyArray<readonly [TranslationKey, TranslationKey]>;
+
+/**
+ * Four facts, three of which are numbers.
+ *
+ * Numbers are the only claims on this page a reader can check against the
+ * product in a minute, so they are set as objects rather than sentences.
+ */
+const FACTS = [
+  ["10", "marketing.aboutStat1"],
+  ["8", "marketing.aboutStat2"],
+  ["2", "marketing.aboutStat3"],
+] as const satisfies ReadonlyArray<readonly [string, TranslationKey]>;
+
+const PHONE = "+971 50 440 5855";
+const PHONE_HREF = "+971504405855";
+const EMAIL = "info@dukkanify.com";
+
 export default async function LandingPage() {
   const locale = await getUiLocale();
   const t = (key: TranslationKey) => DICTIONARIES[locale][key];
   // The demo shop follows the interface: an English page showing an Arabic
   // store (or the reverse) reads as a page that forgot to finish translating.
   const showcase = locale === "ar" ? SHOWCASE_STORE_AR : SHOWCASE_STORE;
+  // Bricolage Grotesque carries no Arabic, and IBM Plex Mono carries it badly —
+  // a Latin mono rendering Arabic comes out loosely spaced and hard to read.
+  // The hero already drops both for `ar`; these are the same rule applied to
+  // the sections added since. Short mono LABELS stay: a two-word label survives
+  // the fallback, a sentence does not.
+  const display = locale === "ar" ? "" : "font-display";
+  const monoProse = locale === "ar" ? "" : "font-mono";
 
   return (
     <div className="min-h-screen bg-oud text-sand">
@@ -75,6 +114,12 @@ export default async function LandingPage() {
           </a>
           <a href="#output" className="hidden hover:text-sand sm:inline">
             {t("nav.showcase")}
+          </a>
+          <a href="#about" className="hidden hover:text-sand lg:inline">
+            {t("marketing.aboutLabel")}
+          </a>
+          <a href="#contact" className="hidden hover:text-sand lg:inline">
+            {t("marketing.contactLabel")}
           </a>
 
           <div className="text-pistachio">
@@ -138,8 +183,12 @@ export default async function LandingPage() {
           {t("marketing.weBuild")}
         </p>
 
+        {/* Was `mt-12`, which left the "we build" label stranded above a void —
+            a label with nothing under it reads as a section that failed to
+            render rather than as a lead-in. The gap now matches the one above
+            the label, so the two belong to each other. */}
         <div
-          className="rise mt-12 flex flex-wrap items-center gap-4"
+          className="rise mt-6 flex flex-wrap items-center gap-4"
           style={{ animationDelay: "1000ms" }}
         >
           <Button asChild variant="gold" size="lg">
@@ -194,7 +243,20 @@ export default async function LandingPage() {
             of products so the crop reads as a window rather than a mistake. */}
         <div className="mx-auto mt-8 w-fit max-w-full px-5 sm:px-8">
           <div className="overflow-hidden rounded border border-pistachio/25 bg-white">
-            <div className="h-[430px] w-[504px] overflow-hidden sm:h-[560px] sm:w-[696px] lg:h-[700px] lg:w-[936px]">
+            {/* The clip used to land wherever it landed, which cut the product
+                grid through the middle of a row of photographs and read as a
+                rendering fault rather than a window. Fading the last few
+                percent says "this continues" instead, and it holds whatever
+                height the content happens to be. */}
+            <div
+              className="h-[430px] w-[504px] overflow-hidden sm:h-[560px] sm:w-[696px] lg:h-[700px] lg:w-[936px]"
+              style={{
+                maskImage:
+                  "linear-gradient(to bottom, #000 calc(100% - 72px), transparent 100%)",
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, #000 calc(100% - 72px), transparent 100%)",
+              }}
+            >
               <div className="w-[1200px] origin-top-left scale-[0.42] sm:scale-[0.58] lg:scale-[0.78]">
                 <StoreRenderer store={showcase} />
               </div>
@@ -225,8 +287,84 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* ── The claim a technical reader will want tested ────────────── */}
+      {/* ── How a shop actually gets made ─────────────────────────────
+          The steps run down a single spine rather than across a row of
+          equal boxes. Order is the entire content of this section, and four
+          identical cards say "peers" — which is the one thing these are not. */}
       <section id="how" className="px-5 py-16 sm:px-8 sm:py-24">
+        {/* Split rather than stacked. Stacked, the steps ran down the left and
+            left half the viewport empty beside them, which reads as an
+            unfinished column rather than as whitespace. The heading holds the
+            left, the sequence holds the right, and the page keeps its measure. */}
+        <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
+          <div className="lg:sticky lg:top-10 lg:self-start">
+            <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-pistachio">
+              {t("marketing.stepsLabel")}
+            </h2>
+            <p
+              className={`mt-4 text-2xl font-semibold leading-snug text-sand sm:text-3xl ${display}`}
+            >
+              {t("marketing.stepsTitle")}
+            </p>
+
+            <div className="mt-8 hidden flex-wrap items-center gap-4 lg:flex">
+              <Button asChild variant="gold" size="lg">
+                <Link href="/dashboard">{t("nav.createStore")}</Link>
+              </Button>
+            </div>
+            <p
+              className={`mt-4 hidden max-w-[30ch] text-xs leading-relaxed text-pistachio/70 lg:block ${monoProse}`}
+            >
+              {t("marketing.stepsFoot")}
+            </p>
+          </div>
+
+          <ol className="border-s border-pistachio/20">
+            {STEPS.map(([title, body], i) => (
+              <li
+                key={title}
+                className="relative grid gap-x-6 gap-y-2 ps-6 pb-10 last:pb-0 sm:grid-cols-[auto_1fr] sm:ps-10"
+              >
+                {/* Sits on the rule rather than beside it, so the spine reads
+                    as threaded through the numbers instead of fencing them. */}
+                <span
+                  aria-hidden="true"
+                  className="absolute -start-px top-0 h-8 w-px bg-gold"
+                />
+                <span className="font-mono text-3xl leading-none text-pistachio/35 sm:text-4xl">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div className="sm:pt-1">
+                  <h3 className={`text-lg font-semibold text-sand sm:text-xl ${display}`}>
+                    {t(title)}
+                  </h3>
+                  <p className="mt-2 max-w-prose leading-relaxed text-sand/70">
+                    {t(body)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          {/* Below the sequence on narrow screens, beside the heading on wide
+              ones: the action should sit where the eye finishes, and that is a
+              different place in each composition. */}
+          <div className="flex flex-wrap items-center gap-4 ps-6 sm:ps-10 lg:hidden">
+            <Button asChild variant="gold" size="lg">
+              <Link href="/dashboard">{t("nav.createStore")}</Link>
+            </Button>
+            <p className={`text-xs text-pistachio/70 ${monoProse}`}>
+              {t("marketing.stepsFoot")}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── The claim a technical reader will want tested ────────────── */}
+      <section
+        id="pipeline"
+        className="border-t border-pistachio/15 px-5 py-16 sm:px-8 sm:py-24"
+      >
         <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
           <div>
             <h2 className="font-display text-2xl font-semibold leading-snug text-sand sm:text-3xl">
@@ -260,10 +398,120 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-pistachio/15 px-5 py-10 text-center sm:px-8">
-        <p className="font-mono text-xs tracking-wide text-pistachio/60">
-          {t("marketing.footer")}
-        </p>
+      {/* ── Who is asking ─────────────────────────────────────────────
+          Recessed into the ink ground so it reads as a different register
+          from the pitch above it: this is the company talking, not the
+          product demonstrating itself. */}
+      <section
+        id="about"
+        className="border-t border-pistachio/15 bg-ink px-5 py-16 sm:px-8 sm:py-24"
+      >
+        <div className="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+          <div>
+            <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-pistachio">
+              {t("marketing.aboutLabel")}
+            </h2>
+            <p
+              className={`mt-4 text-2xl font-semibold leading-snug text-sand sm:text-3xl ${display}`}
+            >
+              {t("marketing.aboutTitle")}
+            </p>
+            <p className="mt-6 max-w-prose leading-relaxed text-sand/70">
+              {t("marketing.aboutBody1")}
+            </p>
+            <p className="mt-4 max-w-prose leading-relaxed text-sand/70">
+              {t("marketing.aboutBody2")}
+            </p>
+          </div>
+
+          {/* Numbers as objects. Three a reader can check against the product
+              in a minute, and one that is simply where we are. */}
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-8 self-start lg:mt-14">
+            {FACTS.map(([value, label]) => (
+              <div key={label} className="border-t border-pistachio/20 pt-4">
+                <dt className="font-display text-4xl font-semibold leading-none text-sand sm:text-5xl">
+                  {value}
+                </dt>
+                <dd className="mt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-pistachio/80">
+                  {t(label)}
+                </dd>
+              </div>
+            ))}
+            <div className="border-t border-pistachio/20 pt-4">
+              <dt
+                className={`text-2xl font-semibold leading-none text-gold sm:text-3xl ${display}`}
+              >
+                {t("marketing.aboutStat4Value")}
+              </dt>
+              <dd className="mt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-pistachio/80">
+                {t("marketing.aboutStat4")}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      {/* ── Contact ───────────────────────────────────────────────────
+          A footer that can be used, not a copyright line. Real `tel:` and
+          `mailto:` so a phone does the obvious thing with them. */}
+      <footer
+        id="contact"
+        className="border-t border-pistachio/15 px-5 py-14 sm:px-8 sm:py-16"
+      >
+        <div className="mx-auto max-w-5xl">
+          <h2 className="font-mono text-xs uppercase tracking-[0.25em] text-pistachio">
+            {t("marketing.contactLabel")}
+          </h2>
+
+          <div className="mt-8 grid gap-8 sm:grid-cols-3">
+            <div className="border-t border-pistachio/20 pt-4">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-pistachio/70">
+                {t("marketing.contactVisit")}
+              </p>
+              <address className="mt-2 not-italic leading-relaxed text-sand/80">
+                {t("marketing.contactAddress")}
+              </address>
+            </div>
+
+            <div className="border-t border-pistachio/20 pt-4">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-pistachio/70">
+                {t("marketing.contactCall")}
+              </p>
+              {/* `dir="ltr"` on the number itself: a leading "+" inside an
+                  Arabic paragraph gets reordered by the bidi algorithm and the
+                  country code ends up on the wrong end. */}
+              <a
+                href={`tel:${PHONE_HREF}`}
+                dir="ltr"
+                className="mt-2 inline-block font-mono text-sand/90 underline-offset-4 transition-colors hover:text-gold hover:underline"
+              >
+                {PHONE}
+              </a>
+            </div>
+
+            <div className="border-t border-pistachio/20 pt-4">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-pistachio/70">
+                {t("marketing.contactEmail")}
+              </p>
+              <a
+                href={`mailto:${EMAIL}`}
+                dir="ltr"
+                className="mt-2 inline-block font-mono text-sand/90 underline-offset-4 transition-colors hover:text-gold hover:underline"
+              >
+                {EMAIL}
+              </a>
+            </div>
+          </div>
+
+          <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-pistachio/15 pt-6">
+            <p className="font-mono text-xs tracking-wide text-pistachio/60">
+              {t("marketing.footer")}
+            </p>
+            <p className="font-mono text-xs tracking-wide text-pistachio/40">
+              {t("marketing.footerRights")}
+            </p>
+          </div>
+        </div>
       </footer>
     </div>
   );

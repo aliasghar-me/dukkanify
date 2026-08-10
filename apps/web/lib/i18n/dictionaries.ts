@@ -109,6 +109,46 @@ export const en = {
   "marketing.outPagesDesc": "Home, About, Contact",
   "marketing.outDirection": "Direction",
   "marketing.outDirectionDesc": "RTL and Arabic type when you ask in Arabic",
+  // ── How a shop gets made. Four steps, because that is how many there are:
+  // any more and the page is padding, any fewer and it is hiding something.
+  "marketing.stepsLabel": "How it works",
+  "marketing.stepsTitle": "Four steps, one sentence, about a minute.",
+  "marketing.step1Title": "Describe the shop",
+  "marketing.step1Body":
+    "One sentence, in English or Arabic. \u201cA luxury oud house in Dubai\u201d is enough. Name the trade, the city, the customer \u2014 the more specific the sentence, the less generic the shop.",
+  "marketing.step2Title": "Generate",
+  "marketing.step2Body":
+    "The model answers with data, never markup: a palette, eight priced products, categories, three pages. Every field is checked against the schema before anything is kept.",
+  "marketing.step3Title": "Edit anything, live",
+  "marketing.step3Body":
+    "Change a headline, a colour, a price. The preview redraws as you type, with undo and redo, and no round trip to the model.",
+  "marketing.step4Title": "Publish",
+  "marketing.step4Body":
+    "Your storefront goes live on its own address, in the language it was written in \u2014 right to left when that language is Arabic.",
+  "marketing.stepsFoot": "No card. Runs on a mock model if you have no key.",
+
+  // ── Who is asking. Short, factual, no adjectives about ourselves.
+  "marketing.aboutLabel": "About",
+  "marketing.aboutTitle":
+    "An AI commerce platform built for this market, not translated into it.",
+  "marketing.aboutBody1":
+    "Dukkanify is not a marketplace. It is a multi-tenant commerce platform with the generation step moved to the front: the depth you would expect from Shopify, the speed of writing a sentence, and a visual and commercial identity that is Arab and Emirati by default rather than by localisation.",
+  "marketing.aboutBody2":
+    "That default is the whole argument. Arabic is not a translation layer bolted to an English product \u2014 direction, typography and copy are decided by the store\u2019s own language, so an Arabic shop is a first-class shop.",
+  "marketing.aboutStat1": "Trades supported",
+  "marketing.aboutStat2": "Products per store",
+  "marketing.aboutStat3": "Languages, per store",
+  "marketing.aboutStat4": "Based in",
+  "marketing.aboutStat4Value": "Dubai",
+
+  // ── Contact. Real details, so the footer is a way to reach us.
+  "marketing.contactLabel": "Contact",
+  "marketing.contactVisit": "Visit",
+  "marketing.contactAddress":
+    "Al Saqr Business Tower 4, Sheikh Zayed Road, Trade Centre First, Dubai, UAE",
+  "marketing.contactCall": "Call",
+  "marketing.contactEmail": "Email",
+  "marketing.footerRights": "Built in Dubai.",
   "marketing.footer": "Dukkanify · Dubai",
   "marketing.claimTitle": "The model never writes your shop. It writes the",
   "marketing.claimTitleAccent": "data",
@@ -325,6 +365,42 @@ export const ar: Dictionary = {
   "marketing.outPagesDesc": "الرئيسية، من نحن، تواصل معنا",
   "marketing.outDirection": "اتجاه الكتابة",
   "marketing.outDirectionDesc": "من اليمين إلى اليسار وخط عربي عند الطلب بالعربية",
+  "marketing.stepsLabel": "كيف يعمل",
+  "marketing.stepsTitle": "أربع خطوات، جملة واحدة، دقيقة تقريبًا.",
+  "marketing.step1Title": "صِف المتجر",
+  "marketing.step1Body":
+    "جملة واحدة، بالعربية أو الإنجليزية. «دار عود فاخرة في دبي» تكفي. اذكر المجال والمدينة والعميل — كلما كانت الجملة أدق، قلّ عموم المتجر.",
+  "marketing.step2Title": "أنشئ",
+  "marketing.step2Body":
+    "النموذج يعيد بيانات لا شيفرة: لوحة ألوان، ثمانية منتجات بأسعارها، فئات، وثلاث صفحات. كل حقل يُفحص أمام العقد قبل أن يُحفظ شيء.",
+  "marketing.step3Title": "عدّل كل شيء مباشرة",
+  "marketing.step3Body":
+    "غيّر عنوانًا أو لونًا أو سعرًا، وتتحدث المعاينة أثناء الكتابة، مع تراجع وإعادة، ودون رحلة جديدة إلى النموذج.",
+  "marketing.step4Title": "انشر",
+  "marketing.step4Body":
+    "متجرك ينشر على عنوانه الخاص، وباللغة التي كُتب بها — من اليمين إلى اليسار حين تكون تلك اللغة العربية.",
+  "marketing.stepsFoot": "بدون بطاقة. ويعمل بنموذج تجريبي إن لم يكن لديك مفتاح.",
+
+  "marketing.aboutLabel": "من نحن",
+  "marketing.aboutTitle":
+    "منصة تجارة بالذكاء الاصطناعي بُنيت لهذا السوق، لا تُرجمت إليه.",
+  "marketing.aboutBody1":
+    "دُكّانِفاي ليست سوقًا إلكترونيًا، بل منصة تجارة متعددة المستأجرين نُقلت فيها خطوة التوليد إلى المقدمة: عمق تتوقعه من Shopify، وسرعة كتابة جملة، وهوية بصرية وتجارية عربية وإماراتية بالأصل لا بالتعريب.",
+  "marketing.aboutBody2":
+    "هذا الأصل هو جوهر الفكرة. العربية ليست طبقة ترجمة مُلحقة بمنتج إنجليزي — الاتجاه والخطوط والنصوص تقررها لغة المتجر نفسه، فيكون المتجر العربي متجرًا من الدرجة الأولى.",
+  "marketing.aboutStat1": "مجالات تجارية",
+  "marketing.aboutStat2": "منتجًا لكل متجر",
+  "marketing.aboutStat3": "لغتان في كل متجر",
+  "marketing.aboutStat4": "مقرنا",
+  "marketing.aboutStat4Value": "دبي",
+
+  "marketing.contactLabel": "تواصل معنا",
+  "marketing.contactVisit": "العنوان",
+  "marketing.contactAddress":
+    "برج الصقر التجاري ٤، شارع الشيخ زايد، المركز التجاري الأول، دبي، الإمارات",
+  "marketing.contactCall": "هاتف",
+  "marketing.contactEmail": "بريد",
+  "marketing.footerRights": "صُنع في دبي.",
   "marketing.footer": "دُكّانِفاي · دبي",
   "marketing.claimTitle": "النموذج لا يكتب متجرك، بل يكتب",
   "marketing.claimTitleAccent": "البيانات",
